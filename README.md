@@ -1,23 +1,92 @@
-# AI Voice Agent Platform
+# Voice Agent Platform
 
-A self-hosted foundation for a real-time AI voice agent platform.
+A self-hosted, reusable AI voice-agent foundation.
 
-## Repository status
+## MVP scope
 
-This repository contains the initial application scaffold. Review the service READMEs and `.env.example` before running locally.
+- **Web client:** Next.js browser microphone and WebRTC caller-to-caller proof of concept.
+- **Signaling:** Node.js, TypeScript and WebSocket room signaling (offer/answer/ICE relay).
+- **AI service:** Python FastAPI health endpoint and Ollama chat adapter.
+- **Infrastructure:** PostgreSQL, Redis, Ollama and coturn via Docker Compose.
+- **Business layer:** provider interface for future domain workflows (Gym adapter stub included).
 
-## Structure
+> This is an initial scaffold, not a production-ready voice agent. The live browser media is not yet bridged into the AI service. Authentication, real-time audio-to-AI, VAD/STT/TTS, Tamil model evaluation, observability and deployment hardening remain follow-up work.
 
-- `apps/web` — web application
-- `services/signaling` — real-time signaling service
-- `services/ai` — AI/business logic service
-- `infra` — infrastructure notes
-- `docker-compose.yml` — local service orchestration
+## Prerequisites
 
-## Getting started
+- Docker Desktop + Docker Compose
+- Node.js 22+, npm 10+
+- Python 3.11+
 
-1. Copy `.env.example` to `.env` and configure the required values.
-2. Review each service's README/package requirements.
-3. Start the stack with Docker Compose once the required environment values are configured.
+## Start infrastructure
 
-> This is an initial scaffold, not a production-ready deployment. Configure secrets, authentication, observability, scaling, and provider integrations before production use.
+```bash
+cp .env.example .env
+docker compose up -d postgres redis ollama coturn
+docker exec -it voice-agent-ollama ollama pull qwen2.5:3b
+```
+
+## Run signaling
+
+```bash
+cd services/signaling
+npm install
+npm run dev
+```
+
+WebSocket endpoint: `ws://localhost:8080`. Supported messages: `join`, `offer`, `answer`, `ice-candidate`, `leave`, `ping`.
+
+## Run AI service
+
+```bash
+cd services/ai
+python -m venv .venv
+# Windows PowerShell: .venv\\Scripts\\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
+
+Health: `http://localhost:8000/health`. Chat endpoint: `POST http://localhost:8000/v1/chat`.
+
+## Run web client
+
+```bash
+cd apps/web
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000` in two browser windows/devices and join the same room. Use headphones. The demo uses a public STUN server; configure authenticated coturn credentials before production use.
+
+## Architecture
+
+```text
+Browser A / Browser B
+  | WebRTC media (caller-to-caller demo)
+  | WebSocket signaling
+  v
+Node.js Signaling Server ---- Redis (future room/session scaling)
+  |
+  +---- AI Service (FastAPI) ---- Ollama (local LLM)
+  |         |-- VAD / STT adapters (planned)
+  |         |-- TTS adapter (planned)
+  |         +-- Business Adapter API
+  |                    +-- PostgreSQL (planned persistence)
+  |
+  +---- coturn (TURN relay)
+```
+
+## Developer ownership
+
+- **Nithesh:** signaling, web client, data model, business API and integration.
+- **Aravind:** audio pipeline, VAD, STT, LLM, TTS and AI orchestration.
+- **Both:** integration tests, performance, security review and deployment.
+
+## Security before public deployment
+
+- Add authentication and authorize room membership.
+- Use HTTPS/WSS and TURN REST credentials; never expose static TURN passwords.
+- Add rate limits, payload validation, CORS allowlists and structured audit logs.
+- Obtain consent before processing sensitive audio/transcripts with external services.
+- Configure backups, monitoring, retention and deletion policies.
