@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: voice-agent-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-voiceagent}
+      POSTGRES_USER: ${POSTGRES_USER:-voiceagent}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_only}
+    ports: ["5432:5432"]
+    volumes: ["postgres_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-voiceagent} -d ${POSTGRES_DB:-voiceagent}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: voice-agent-redis
+    ports: ["6379:6379"]
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redis_data:/data"]
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: voice-agent-ollama
+    ports: ["11434:11434"]
+    volumes: ["ollama_data:/root/.ollama"]
+
+  coturn:
+    image: coturn/coturn:latest
+    container_name: voice-agent-coturn
+    command: >-
+      -n --log-file=stdout --realm=${TURN_REALM:-localhost}
+      --user=${TURN_USER:-voiceagent}:${TURN_PASSWORD:-change_me_local_only}
+      --listening-port=3478 --min-port=49160 --max-port=49200
+      --fingerprint --lt-cred-mech
+    ports:
+      - "3478:3478/udp"
+      - "3478:3478/tcp"
+      - "49160-49200:49160-49200/udp"
+
+volumes:
+  postgres_data:
+  redis_data:
+  ollama_data:
