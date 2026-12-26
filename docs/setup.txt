@@ -1,0 +1,129 @@
+# AI Voice Agent Platform - Local Setup
+
+## 1. Install prerequisites
+
+Install and start:
+
+- Docker Desktop
+- Node.js 22 or newer
+- Python 3.11 or newer
+- Git
+
+Verify them in PowerShell:
+
+docker --version
+node --version
+npm --version
+python --version
+
+Open Docker Desktop and wait until Docker is running.
+
+## 2. Open the project
+
+cd D:\Project\ai-voice-agent-platform
+
+## 3. Create the environment file
+
+Copy-Item .env.example .env
+
+The default values in .env are sufficient for local testing.
+
+## 4. Start Docker infrastructure
+
+docker compose up -d postgres redis ollama coturn
+docker compose ps
+
+All containers should show as running or healthy.
+
+Download the Ollama model:
+
+docker exec -it voice-agent-ollama ollama pull qwen2.5:3b
+
+This download may take several minutes.
+
+## 5. Start the signaling server
+
+Open a new PowerShell terminal:
+
+cd D:\Project\ai-voice-agent-platform\services\signaling
+npm install
+npm run dev
+
+Keep this terminal running.
+
+The signaling server uses:
+
+ws://localhost:8080
+
+## 6. Start the AI service
+
+Open another PowerShell terminal:
+
+cd D:\Project\ai-voice-agent-platform\services\ai
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+
+If PowerShell blocks script activation, run:
+
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+
+Keep this terminal running.
+
+The AI health endpoint is:
+
+http://localhost:8000/health
+
+The AI chat endpoint is:
+
+http://localhost:8000/v1/chat
+
+## 7. Start the web application
+
+Open another PowerShell terminal:
+
+cd D:\Project\ai-voice-agent-platform\apps\web
+npm install
+npm run dev
+
+Keep this terminal running.
+
+Open:
+
+http://localhost:3000
+
+Allow microphone access when Chrome, Edge or Firefox asks.
+
+## 8. Test WebRTC voice connection
+
+1. Open http://localhost:3000 in two browser windows or devices.
+2. Enter demo-room in both windows.
+3. Click "Join voice room" in each window.
+4. Use headphones to prevent echo.
+
+## 9. Check container status
+
+docker compose -f D:\Project\ai-voice-agent-platform\docker-compose.yml ps
+
+View Docker logs:
+
+docker compose -f D:\Project\ai-voice-agent-platform\docker-compose.yml logs ollama
+docker compose -f D:\Project\ai-voice-agent-platform\docker-compose.yml logs coturn
+docker compose -f D:\Project\ai-voice-agent-platform\docker-compose.yml logs postgres
+
+## 10. Stop the project
+
+Press Ctrl+C in each Node.js, AI and web terminal.
+
+Stop Docker containers:
+
+cd D:\Project\ai-voice-agent-platform
+docker compose down
+
+Remove Docker volumes and downloaded Ollama model data:
+
+cd D:\Project\ai-voice-agent-platform
+docker compose down -v

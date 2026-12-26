@@ -59,6 +59,8 @@ npm run dev
 
 Open `http://localhost:3000` in two browser windows/devices and join the same room. Use headphones. The demo uses a public STUN server; configure authenticated coturn credentials before production use.
 
+For a visual, step-by-step project stack and run guide, open [the project guide](apps/web/public/project-guide.html).
+
 ## Architecture
 
 ```text
