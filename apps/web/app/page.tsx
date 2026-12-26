@@ -2,7 +2,38 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-type Signal = { type: string; roomId?: string; clientId?: string; peerId?: string; from?: string; code?: string; payload?: RTCSessionDescriptionInit | RTCIceCandidateInit };
+type Signal =
+  | {
+      type: 'offer' | 'answer';
+      payload: RTCSessionDescriptionInit;
+      from?: string;
+    }
+  | {
+      type: 'ice-candidate';
+      payload: RTCIceCandidateInit;
+      from?: string;
+    }
+  | {
+      type: 'joined';
+      roomId: string;
+      clientId: string;
+      peers: string[];
+    }
+  | {
+      type: 'peer-joined' | 'peer-left';
+      peerId: string;
+    }
+  | {
+      type: 'connected';
+      clientId: string;
+    }
+  | {
+      type: 'error';
+      code: string;
+    }
+  | {
+      type: 'left' | 'pong';
+    };
 const SIGNALING_URL = process.env.NEXT_PUBLIC_SIGNALING_URL ?? 'ws://localhost:8080';
 
 export default function Home() {
