@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voice Agent Platform - Visual Project Guide</title>
+  <style>
+    :root { color-scheme: dark; --bg:#09111f; --panel:#111d30; --line:#263851; --text:#edf3fb; --muted:#aab8cb; --accent:#20c9aa; --warning:#f5b642; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:radial-gradient(circle at 50% 0%,#18304b,#09111f 62%); color:var(--text); }
+    main { width:min(1050px,calc(100% - 32px)); margin:auto; padding:56px 0 90px; }
+    h1 { font-size:clamp(38px,8vw,66px); line-height:1.02; margin:10px 0 18px; }
+    h2 { margin:52px 0 16px; font-size:26px; }
+    h3 { margin:0 0 8px; }
+    p,li { color:var(--muted); line-height:1.72; }
+    code { background:#091321; border-radius:6px; padding:2px 6px; color:#dffcf5; }
+    pre { overflow:auto; padding:18px; border:1px solid var(--line); border-radius:12px; background:#091321; color:#dffcf5; }
+    a { color:var(--accent); }
+    .eyebrow { color:var(--accent); font-weight:800; letter-spacing:.16em; font-size:12px; }
+    .lead { max-width:760px; font-size:18px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:16px; }
+    .card,.step,.status-card { padding:20px; border:1px solid var(--line); border-radius:16px; background:rgba(17,29,48,.94); }
+    .card strong,.status-card strong { display:block; margin-bottom:8px; }
+    .diagram { display:grid; grid-template-columns:repeat(5,minmax(100px,1fr)); gap:12px; align-items:center; margin:26px 0; }
+    .node { min-height:94px; display:grid; place-items:center; text-align:center; padding:14px; border:1px solid var(--line); border-radius:16px; background:#111d30; }
+    .node b { color:var(--accent); }
+    .arrow { text-align:center; color:var(--accent); font-size:28px; }
+    .timeline { display:grid; gap:14px; }
+    .step { display:grid; grid-template-columns:44px 1fr; gap:14px; }
+    .number { width:44px; height:44px; display:grid; place-items:center; border-radius:50%; background:var(--accent); color:#041512; font-weight:900; }
+    .badge { display:inline-block; margin-top:8px; padding:5px 9px; border-radius:999px; background:#163e36; color:#dffcf5; font-size:12px; font-weight:800; }
+    .badge.progress { background:#4a3820; color:#ffe6b5; }
+    table { width:100%; border-collapse:collapse; margin-top:14px; }
+    th,td { padding:12px; text-align:left; border:1px solid var(--line); vertical-align:top; }
+    th { background:#17263c; }
+    td { color:var(--muted); }
+    .done { color:#71efcf; font-weight:800; }
+    .progress { color:#f5b642; font-weight:800; }
+    .note { padding:18px; border-left:4px solid var(--accent); background:#0b1728; border-radius:8px; }
+    .warning { border-left-color:var(--warning); }
+    @media(max-width:760px) {
+      .diagram { grid-template-columns:1fr; }
+      .arrow { transform:rotate(90deg); }
+      th,td { padding:9px; font-size:13px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">VOICE AGENT PLATFORM</div>
+  <h1>What this project is,<br>and how it works</h1>
+  <p class="lead">This project is a simple self-hosted voice call foundation. Two browser users can talk to each other without a third-party signaling server. The browser sends the microphone audio through WebRTC, while a small Node.js server helps the browsers find and connect to each other.</p>
+
+  <h2>1. The big picture in simple English</h2>
+  <div class="diagram">
+    <div class="node"><span><b>Browser A</b><br>Microphone</span></div>
+    <div class="arrow">→</div>
+    <div class="node"><span><b>Signaling server</b><br>Room + IDs</span></div>
+    <div class="arrow">→</div>
+    <div class="node"><span><b>Browser B</b><br>Remote audio</span></div>
+  </div>
+  <p>The signaling server does <b>not</b> carry the voice. It only passes small setup messages such as “join this room,” “here is my offer,” “here is my answer,” and “here is my network candidate.” After setup, the browser audio travels directly between Browser A and Browser B.</p>
+
+  <h2>2. What each project does</h2>
+  <div class="grid">
+    <div class="card"><strong>apps/web</strong><p>The website users see. It asks for microphone permission, creates a WebRTC connection, shows friendly status messages, and plays remote audio.</p></div>
+    <div class="card"><strong>services/signaling</strong><p>The Node.js + TypeScript server. It gives each browser a unique client ID, keeps two callers in the same room, and relays WebRTC setup messages.</p></div>
+    <div class="card"><strong>services/ai</strong><p>An optional Python FastAPI service. It is prepared for future Ollama chat and voice-agent processing. It is not needed for the basic two-browser call.</p></div>
+    <div class="card"><strong>Docker Compose</strong><p>Optional local infrastructure for PostgreSQL, Redis, Ollama, and coturn. It is not required for the current browser-to-browser demo.</p></div>
+  </div>
+
+  <h2>3. How we achieved the call</h2>
+  <div class="timeline">
+    <div class="step"><div class="number">1</div><div><strong>Give every browser a unique identity</strong><p>When a browser opens a WebSocket, the signaling server creates a UUID and returns a <code>connected</code> message. The browser stores this ID and displays it.</p></div></div>
+    <div class="step"><div class="number">2</div><div><strong>Create and join a two-person room</strong><p>The browser sends <code>join</code> with a room ID. The server validates the ID, prevents more than two callers, and sends <code>peer-joined</code> to the existing caller.</p></div></div>
+    <div class="step"><div class="number">3</div><div><strong>Exchange the WebRTC offer and answer</strong><p>Browser 1 creates an SDP offer. The server relays it to Browser 2. Browser 2 creates an SDP answer and the server relays it back.</p></div></div>
+    <div class="step"><div class="number">4</div><div><strong>Exchange network candidates</strong><p>Each browser sends ICE candidates through the server. The browser can use public STUN or optional local coturn TURN settings.</p></div></div>
+    <div class="step"><div class="number">5</div><div><strong>Capture and play microphone audio</strong><p>The browser captures the microphone, adds the audio track to the peer connection, receives the remote track, and plays it in the hidden audio element.</p></div></div>
+    <div class="step"><div class="number">6</div><div><strong>Clean up safely</strong><p>Leave closes the socket and peer connection, stops microphone tracks, clears remote audio, and removes the caller from the room.</p></div></div>
+  </div>
+
+  <h2>4. Visual call sequence</h2>
+  <div class="diagram">
+    <div class="node"><span><b>1. Join</b><br>Browser → server</span></div>
+    <div class="arrow">→</div>
+    <div class="node"><span><b>2. Offer</b><br>Browser A → B</span></div>
+    <div class="arrow">→</div>
+    <div class="node"><span><b>3. Answer</b><br>Browser B → A</span></div>
+  </div>
+  <div class="diagram">
+    <div class="node"><span><b>4. ICE</b><br>Network candidates</span></div>
+    <div class="arrow">→</div>
+    <div class="node"><span><b>5. Connected</b><br>Peer connection</span></div>
+    <div class="arrow">→</div>
+    <div class="node"><span><b>6. Audio</b><br>Microphone stream</span></div>
+  </div>
+
+  <h2>5. What you need to run</h2>
+  <div class="grid">
+    <div class="card"><strong>For the call</strong><p>Node.js 22+, npm 10+, a microphone or virtual microphone, and two browser windows.</p></div>
+    <div class="card"><strong>For optional AI</strong><p>Python 3.12, the AI requirements, and Ollama running locally.</p></div>
+    <div class="card"><strong>For optional infrastructure</strong><p>Docker Desktop and Docker Compose.</p></div>
+  </div>
+
+  <h2>6. Step-by-step: run the two-browser call</h2>
+  <div class="timeline">
+    <div class="step"><div class="number">1</div><div><strong>Open Terminal 1: signaling server</strong><pre>cd D:\Project\ai-voice-agent-platform\services\signaling
+npm install
+npm run dev</pre><p>Wait for <code>Signaling server listening on ws://localhost:8080</code>.</p></div></div>
+    <div class="step"><div class="number">2</div><div><strong>Open Terminal 2: web app</strong><pre>cd D:\Project\ai-voice-agent-platform\apps\web
+npm install
+npm run dev</pre><p>Open <code>http://localhost:3000</code>.</p></div></div>
+    <div class="step"><div class="number">3</div><div><strong>Open two browser windows</strong><p>Use one normal window and one private/incognito window. Do not open a third app tab.</p></div></div>
+    <div class="step"><div class="number">4</div><div><strong>Join the same room</strong><p>Enter <code>demo-room</code> in both windows and allow microphone access.</p></div></div>
+    <div class="step"><div class="number">5</div><div><strong>Watch the friendly status</strong><p>Microphone → Signaling → Room → Waiting → Connecting → Connected.</p></div></div>
+    <div class="step"><div class="number">6</div><div><strong>Test the call</strong><p>Use headphones. Speak in one browser and listen in the other. Test mute/unmute and leave.</p></div></div>
+  </div>
+
+  <h2>7. Optional: run the AI service</h2>
+  <p>The AI service is not required for the browser call. Run it only when you want the future Ollama chat endpoint.</p>
+  <pre>cd D:\Project\ai-voice-agent-platform\services\ai
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload --port 8000</pre>
+  <p>Verify at <code>http://localhost:8000/health</code>.</p>
+
+  <h2>8. Optional: run Docker infrastructure</h2>
+  <pre>cd D:\Project\ai-voice-agent-platform
+docker compose up -d postgres redis coturn</pre>
+  <p>Use the host Ollama app for local development if the Docker Ollama image cannot be downloaded.</p>
+
+  <h2>9. Story completion status</h2>
+  <table>
+    <thead><tr><th>User story</th><th>Status</th><th>What is implemented</th></tr></thead>
+    <tbody>
+      <tr><td>VA-S1-01</td><td class="done">Done</td><td>Project structure, scripts, environment example, setup notes.</td></tr>
+      <tr><td>VA-S1-02</td><td class="done">Done</td><td>WebSocket connection, client ID acknowledgement, lifecycle states.</td></tr>
+      <tr><td>VA-S1-03</td><td class="done">Done</td><td>Room validation, two-client capacity, room isolation, peer notifications.</td></tr>
+      <tr><td>VA-S1-04</td><td class="done">Done</td><td>Offer, answer, and peer description negotiation.</td></tr>
+      <tr><td>VA-S1-05</td><td class="done">Done</td><td>ICE relay, external STUN/TURN configuration, TURN credentials, and selected network-path reporting implemented.</td></tr>
+      <tr><td>VA-S1-06</td><td class="done">Done</td><td>Microphone capture, remote audio playback, mute/unmute, friendly microphone errors.</td></tr>
+      <tr><td>VA-S1-07</td><td class="done">Done</td><td>Leave, peer-left, socket close, peer close, and track cleanup.</td></tr>
+      <tr><td>VA-S1-08</td><td class="done">Done</td><td>Repeatable integration checks, friendly failure handling, test matrix, and visual run guide implemented.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>10. Current test evidence</h2>
+  <table>
+    <thead><tr><th>Scenario</th><th>Evidence</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Signaling acknowledgement</td><td>Server returned a unique <code>connected</code> client ID.</td><td class="done">Pass</td></tr>
+      <tr><td>Two-client room join</td><td>Two clients joined the same room and received peer notifications.</td><td class="done">Pass</td></tr>
+      <tr><td>Room capacity</td><td>A third client received <code>ROOM_FULL</code>.</td><td class="done">Pass</td></tr>
+      <tr><td>Offer relay</td><td>A test offer reached the paired browser client.</td><td class="done">Pass</td></tr>
+      <tr><td>WebRTC connected state</td><td>The browser displayed <code>Call connected</code>.</td><td class="done">Pass</td></tr>
+      <tr><td>Remote audio playback</td><td>Remote track fallback and explicit playback were implemented and production-built.</td><td class="done">Implemented</td></tr>
+      <tr><td>Mute/unmute and leave</td><td>Track enable toggle, peer close, socket close, and media-track cleanup are implemented.</td><td class="done">Implemented</td></tr>
+      <tr><td>TURN relay reporting</td><td>The browser reports the selected candidate type as TURN relay or direct/STUN.</td><td class="done">Implemented</td></tr>
+    </tbody>
+  </table>
+
+  <p class="note warning"><strong>Manual acceptance:</strong> The repeatable server checks are automated. For a final browser acceptance run, use two browsers, test bidirectional audio, mute/unmute, leave/rejoin, invalid room, server unavailable, and microphone denied. Record the selected network path shown by the app.</p>
+
+  <h2>10.1 Run the repeatable integration checks</h2>
+  <pre>cd D:\Project\ai-voice-agent-platform\services\signaling
+npm test</pre>
+  <p>The test starts a temporary signaling server and verifies unique IDs, room join, room capacity, offer/answer/ICE relay, peer-left cleanup, rejoin, invalid room, and malformed JSON.</p>
+
+  <h2>10.2 TURN test checklist</h2>
+  <div class="timeline">
+    <div class="step"><div class="number">1</div><div><strong>Start coturn</strong><pre>cd D:\Project\ai-voice-agent-platform
+docker compose up -d coturn</pre></div></div>
+    <div class="step"><div class="number">2</div><div><strong>Set local TURN values</strong><p>Copy <code>.env.example</code> to <code>.env</code>, then set <code>NEXT_PUBLIC_TURN_URL</code>, <code>NEXT_PUBLIC_TURN_USERNAME</code>, and <code>NEXT_PUBLIC_TURN_PASSWORD</code>.</p></div></div>
+    <div class="step"><div class="number">3</div><div><strong>Restart the web app</strong><p>Next.js reads public environment values at startup.</p></div></div>
+    <div class="step"><div class="number">4</div><div><strong>Connect two browsers</strong><p>After <code>Call connected</code>, check the displayed network path. A TURN test passes when it says <code>TURN relay used</code>.</p></div></div>
+  </div>
+
+  <h2>11. Friendly status meanings</h2>
+  <div class="grid">
+    <div class="status-card"><strong>Microphone</strong><p>The browser is requesting an audio input device.</p></div>
+    <div class="status-card"><strong>Signaling</strong><p>The WebSocket server is being contacted.</p></div>
+    <div class="status-card"><strong>Room</strong><p>The server assigned a client ID and is joining the room.</p></div>
+    <div class="status-card"><strong>Waiting</strong><p>The room has one caller and is waiting for another.</p></div>
+    <div class="status-card"><strong>Connecting</strong><p>Offer, answer, and ICE messages are being exchanged.</p></div>
+    <div class="status-card"><strong>Connected</strong><p>The WebRTC peer connection is ready.</p></div>
+  </div>
+
+  <h2>12. Important scope limits</h2>
+  <p>Authentication, production TURN credentials, recording, VAD/STT/TTS, AI conversation, Tamil model evaluation, monitoring, and deployment hardening are future work. The current project is a local proof of concept.</p>
+</main>
+</body>
+</html>

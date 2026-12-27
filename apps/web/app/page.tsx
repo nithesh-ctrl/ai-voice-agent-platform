@@ -37,6 +37,18 @@ type Signal =
 type ConnectionState = 'connecting' | 'connected' | 'disconnected' | 'error';
 type CallPhase = 'idle' | 'microphone' | 'signaling' | 'room' | 'waiting' | 'negotiating' | 'connected' | 'error';
 const SIGNALING_URL = process.env.NEXT_PUBLIC_SIGNALING_URL ?? 'ws://localhost:8080';
+const STUN_URL = process.env.NEXT_PUBLIC_STUN_URL ?? 'stun:stun.l.google.com:19302';
+const TURN_URL = process.env.NEXT_PUBLIC_TURN_URL;
+const TURN_USERNAME = process.env.NEXT_PUBLIC_TURN_USERNAME;
+const TURN_PASSWORD = process.env.NEXT_PUBLIC_TURN_PASSWORD;
+const ICE_SERVERS: RTCIceServer[] = [{ urls: STUN_URL }];
+if (TURN_URL && TURN_USERNAME && TURN_PASSWORD) {
+  ICE_SERVERS.push({
+    urls: TURN_URL.split(',').map((url) => url.trim()).filter(Boolean),
+    username: TURN_USERNAME,
+    credential: TURN_PASSWORD,
+  });
+}
 const PHASE_ORDER: CallPhase[] = ['microphone', 'signaling', 'room', 'waiting', 'negotiating', 'connected'];
 const PHASE_LABELS: Record<CallPhase, string> = {
   idle: 'Ready',
@@ -56,6 +68,12 @@ const SIGNALING_ERRORS: Record<string, string> = {
   PEER_NOT_FOUND: 'The other caller has left. Wait for another caller.',
   UNSUPPORTED_MESSAGE: 'This signaling message is not supported.',
 };
+const MICROPHONE_ERRORS: Record<string, string> = {
+  NotAllowedError: 'Microphone permission was denied. Allow microphone access and try again.',
+  NotFoundError: 'No microphone was found. Connect or enable a microphone and try again.',
+  NotReadableError: 'The microphone is busy or unavailable. Close other apps using it and try again.',
+  OverconstrainedError: 'The selected microphone does not support the requested settings.',
+};
 
 export default function Home() {
   const [roomId, setRoomId] = useState('demo-room');
@@ -65,19 +83,37 @@ export default function Home() {
   const [phase, setPhase] = useState<CallPhase>('idle');
   const [clientId, setClientId] = useState('');
   const [muted, setMuted] = useState(false);
+  const [natStatus, setNatStatus] = useState('Not tested');
   const socket = useRef<WebSocket | null>(null);
   const socketFailed = useRef(false);
   const peer = useRef<RTCPeerConnection | null>(null);
   const localStream = useRef<MediaStream | null>(null);
   const remoteAudio = useRef<HTMLAudioElement | null>(null);
+  const statsTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   function send(message: object) {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(message));
   }
 
+  async function reportSelectedCandidate(pc: RTCPeerConnection) {
+    const stats = await pc.getStats();
+    stats.forEach((report) => {
+      if (report.type !== 'candidate-pair') return;
+      const pair = report as RTCIceCandidatePairStats;
+      if (!pair.nominated || pair.state !== 'succeeded') return;
+      const localCandidate = stats.get(pair.localCandidateId);
+      const candidateType = localCandidate && 'candidateType' in localCandidate
+        && typeof localCandidate.candidateType === 'string'
+        ? localCandidate.candidateType
+        : undefined;
+      if (candidateType === 'relay') setNatStatus('TURN relay used');
+      else if (candidateType) setNatStatus(`STUN/direct (${candidateType})`);
+    });
+  }
+
   async function ensurePeer() {
     if (peer.current) return peer.current;
-    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
     pc.onicecandidate = (event) => {
       if (event.candidate) send({ type: 'ice-candidate', payload: event.candidate.toJSON() });
     };
@@ -91,10 +127,15 @@ export default function Home() {
       if (pc.connectionState === 'connected') {
         setPhase('connected');
         setStatus('Call connected');
+        setNatStatus('Checking selected network path…');
+        void reportSelectedCandidate(pc);
+        if (statsTimer.current) clearInterval(statsTimer.current);
+        statsTimer.current = setInterval(() => void reportSelectedCandidate(pc), 2000);
       } else if (pc.connectionState === 'connecting') {
         setPhase('negotiating');
         setStatus('Connecting peer audio…');
       } else if (pc.connectionState === 'failed') {
+        if (statsTimer.current) clearInterval(statsTimer.current);
         setPhase('error');
         setStatus('The peer connection failed. Check microphone and network access.');
       }
@@ -200,7 +241,10 @@ export default function Home() {
     } catch (error) {
       setPhase('error');
       setConnectionState('error');
-      setStatus(error instanceof Error ? error.message : 'Microphone permission failed');
+      const message = error instanceof DOMException
+        ? MICROPHONE_ERRORS[error.name] ?? `Microphone error: ${error.name}`
+        : error instanceof Error ? error.message : 'Microphone permission failed';
+      setStatus(message);
     }
   }
 
@@ -216,10 +260,13 @@ export default function Home() {
     localStream.current?.getTracks().forEach((track) => track.stop()); localStream.current = null;
     if (remoteAudio.current) remoteAudio.current.srcObject = null;
     socketFailed.current = false;
+    if (statsTimer.current) clearInterval(statsTimer.current);
+    statsTimer.current = null;
     setConnected(false); setClientId(''); setConnectionState('disconnected'); setPhase('idle'); setMuted(false); setStatus('Disconnected');
   }
 
   useEffect(() => () => {
+    if (statsTimer.current) clearInterval(statsTimer.current);
     socket.current?.close(); peer.current?.close();
     localStream.current?.getTracks().forEach((track) => track.stop());
   }, []);
@@ -247,9 +294,9 @@ export default function Home() {
         {!connected ? <button onClick={join}>Join voice room</button> : <><button className="secondary" onClick={toggleMute}>{muted ? 'Unmute microphone' : 'Mute microphone'}</button><button className="danger" onClick={leave}>Leave call</button></>}
       </div>
       {clientId && <div className="identity">Client ID: <code>{clientId}</code></div>}
+      {clientId && <div className="identity">Network path: <code>{natStatus}</code></div>}
       <audio ref={remoteAudio} autoPlay playsInline />
       <div className="note"><strong>How this works:</strong> Browser 1 creates an offer, the signaling server relays it to Browser 2, Browser 2 returns an answer, and WebRTC carries the microphone audio directly between them.</div>
-      <a className="guide-link" href="/project-guide.html" target="_blank" rel="noreferrer">View project stack and run guide →</a>
       <div className="foot">WebRTC media · Node.js WebSocket signaling · No third-party signaling server</div>
     </section>
   </main>;

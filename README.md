@@ -36,6 +36,12 @@ npm run dev
 
 WebSocket endpoint: `ws://localhost:8080`. Supported messages: `join`, `offer`, `answer`, `ice-candidate`, `leave`, `ping`.
 
+Run the repeatable signaling integration checks:
+
+```bash
+npm test
+```
+
 ## Run AI service
 
 ```bash
@@ -59,7 +65,7 @@ npm run dev
 
 Open `http://localhost:3000` in two browser windows/devices and join the same room. Use headphones. The demo uses a public STUN server; configure authenticated coturn credentials before production use.
 
-For a visual, step-by-step project stack and run guide, open [the project guide](apps/web/public/project-guide.html).
+For a visual, step-by-step project stack and run guide, open [the project guide](docs/project-guide.html).
 
 ## Architecture
 
