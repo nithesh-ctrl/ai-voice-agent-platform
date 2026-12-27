@@ -14,6 +14,11 @@ type Signal =
       from?: string;
     }
   | {
+      type: 'transcript';
+      payload: { text: string };
+      from?: string;
+    }
+  | {
       type: 'joined';
       roomId: string;
       clientId: string;
@@ -36,6 +41,25 @@ type Signal =
     };
 type ConnectionState = 'connecting' | 'connected' | 'disconnected' | 'error';
 type CallPhase = 'idle' | 'microphone' | 'signaling' | 'room' | 'waiting' | 'negotiating' | 'connected' | 'error';
+type SpeechRecognitionResult = {
+  isFinal: boolean;
+  0: { transcript: string };
+};
+type SpeechRecognitionEventLike = {
+  resultIndex: number;
+  results: ArrayLike<SpeechRecognitionResult>;
+};
+type SpeechRecognitionLike = {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 const SIGNALING_URL = process.env.NEXT_PUBLIC_SIGNALING_URL ?? 'ws://localhost:8080';
 const STUN_URL = process.env.NEXT_PUBLIC_STUN_URL ?? 'stun:stun.l.google.com:19302';
 const TURN_URL = process.env.NEXT_PUBLIC_TURN_URL;
@@ -84,15 +108,195 @@ export default function Home() {
   const [clientId, setClientId] = useState('');
   const [muted, setMuted] = useState(false);
   const [natStatus, setNatStatus] = useState('Not tested');
+  const [localLevel, setLocalLevel] = useState(0);
+  const [remoteLevel, setRemoteLevel] = useState(0);
+  const [remoteReceived, setRemoteReceived] = useState(false);
+  const [playbackState, setPlaybackState] = useState<'waiting' | 'playing' | 'blocked'>('waiting');
+  const [transcript, setTranscript] = useState('');
+  const [transcriptionState, setTranscriptionState] = useState<'off' | 'starting' | 'listening' | 'error'>('off');
+  const [inputDevices, setInputDevices] = useState<MediaDeviceInfo[]>([]);
+  const [outputDevices, setOutputDevices] = useState<MediaDeviceInfo[]>([]);
+  const [selectedInput, setSelectedInput] = useState('');
+  const [selectedOutput, setSelectedOutput] = useState('default');
   const socket = useRef<WebSocket | null>(null);
   const socketFailed = useRef(false);
   const peer = useRef<RTCPeerConnection | null>(null);
   const localStream = useRef<MediaStream | null>(null);
   const remoteAudio = useRef<HTMLAudioElement | null>(null);
+  const testToneAudio = useRef<HTMLAudioElement | null>(null);
   const statsTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const localMeterCleanup = useRef<(() => void) | null>(null);
+  const remoteMeterCleanup = useRef<(() => void) | null>(null);
+  const selectedOutputDevice = useRef('default');
+  const recognition = useRef<SpeechRecognitionLike | null>(null);
 
   function send(message: object) {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(message));
+  }
+
+  async function refreshDevices() {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const inputs = devices.filter((device) => device.kind === 'audioinput');
+    const outputs = devices.filter((device) => device.kind === 'audiooutput');
+    setInputDevices(inputs);
+    setOutputDevices(outputs);
+    const currentInput = localStream.current?.getAudioTracks()[0]?.getSettings().deviceId;
+    if (currentInput) setSelectedInput(currentInput);
+    const currentOutput = remoteAudio.current?.sinkId || 'default';
+    selectedOutputDevice.current = currentOutput;
+    setSelectedOutput(currentOutput);
+  }
+
+  async function switchInput(deviceId: string) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { deviceId: { exact: deviceId } },
+        video: false,
+      });
+      const track = stream.getAudioTracks()[0];
+      if (!track) throw new Error('Selected microphone has no audio track');
+      const sender = peer.current?.getSenders().find((item) => item.track?.kind === 'audio');
+      if (sender) await sender.replaceTrack(track);
+      localStream.current?.getTracks().forEach((item) => item.stop());
+      localStream.current = stream;
+      localMeterCleanup.current?.();
+      localMeterCleanup.current = startAudioMeter(stream, setLocalLevel);
+      setSelectedInput(deviceId);
+      setStatus('Microphone input changed');
+      void refreshDevices();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not change microphone input');
+    }
+  }
+
+  async function switchOutput(deviceId: string) {
+    const audio = remoteAudio.current;
+    if (!audio) return;
+    const media = audio as HTMLMediaElement & { setSinkId?: (sinkId: string) => Promise<void> };
+    if (typeof media.setSinkId !== 'function') {
+      setStatus('This browser does not support speaker selection.');
+      return;
+    }
+    try {
+      await media.setSinkId(deviceId);
+      selectedOutputDevice.current = deviceId;
+      setSelectedOutput(deviceId);
+      setStatus('Speaker output changed');
+      await playRemoteAudio();
+    } catch {
+      setStatus('Could not use the selected speaker.');
+    }
+  }
+
+  function startTranscription() {
+    const speechWindow = window as typeof window & {
+      SpeechRecognition?: SpeechRecognitionConstructor;
+      webkitSpeechRecognition?: SpeechRecognitionConstructor;
+    };
+    const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+    if (!Recognition) {
+      setTranscriptionState('error');
+      setStatus('Live transcription is only supported in Chromium-based browsers.');
+      return;
+    }
+    const recognizer = new Recognition();
+    recognizer.continuous = true;
+    recognizer.interimResults = true;
+    recognizer.lang = 'en-US';
+    recognizer.onresult = (event) => {
+      let finalText = '';
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        if (result.isFinal) finalText += result[0].transcript;
+      }
+      const text = finalText.trim();
+      if (text) {
+        setTranscript(text);
+        send({ type: 'transcript', payload: { text } });
+      }
+    };
+    recognizer.onerror = (event) => {
+      setTranscriptionState('error');
+      setStatus(`Transcription error: ${event.error}`);
+    };
+    recognizer.onend = () => {
+      if (recognition.current === recognizer && transcriptionState !== 'error') {
+        try {
+          recognizer.start();
+        } catch {
+          setTranscriptionState('error');
+        }
+      }
+    };
+    recognition.current = recognizer;
+    setTranscriptionState('starting');
+    try {
+      recognizer.start();
+      setTranscriptionState('listening');
+    } catch {
+      setTranscriptionState('error');
+      setStatus('Could not start live transcription.');
+    }
+  }
+
+  function stopTranscription() {
+    recognition.current?.stop();
+    recognition.current = null;
+    setTranscriptionState('off');
+  }
+
+  async function playRemoteAudio() {
+    const audio = remoteAudio.current;
+    if (!audio) return;
+    try {
+      audio.muted = false;
+      audio.volume = 1;
+      const media = audio as HTMLMediaElement & { setSinkId?: (sinkId: string) => Promise<void> };
+      if (typeof media.setSinkId === 'function') {
+        await media.setSinkId(selectedOutputDevice.current);
+      }
+      await audio.play();
+      setPlaybackState('playing');
+      setStatus('Remote audio playback enabled');
+    } catch {
+      setPlaybackState('blocked');
+      setStatus('Remote audio playback blocked. Click Enable remote audio again.');
+    }
+  }
+
+  function startAudioMeter(stream: MediaStream, onLevel: (level: number) => void): () => void {
+    const context = new AudioContext();
+    const source = context.createMediaStreamSource(stream);
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 256;
+    source.connect(analyser);
+    const samples = new Uint8Array(analyser.fftSize);
+    let frame = 0;
+    let lastUpdate = 0;
+    void context.resume();
+
+    const update = (time: number) => {
+      analyser.getByteTimeDomainData(samples);
+      let sum = 0;
+      samples.forEach((sample) => {
+        const normalized = (sample - 128) / 128;
+        sum += normalized * normalized;
+      });
+      const level = Math.min(100, Math.round(Math.sqrt(sum / samples.length) * 500));
+      if (time - lastUpdate > 100) {
+        onLevel(level);
+        lastUpdate = time;
+      }
+      frame = requestAnimationFrame(update);
+    };
+    frame = requestAnimationFrame(update);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      source.disconnect();
+      void context.close();
+    };
   }
 
   async function reportSelectedCandidate(pc: RTCPeerConnection) {
@@ -120,8 +324,16 @@ export default function Home() {
     pc.ontrack = (event) => {
       const audio = remoteAudio.current;
       if (!audio) return;
-      audio.srcObject = event.streams[0] ?? new MediaStream([event.track]);
-      audio.play().catch(() => setStatus('Remote audio playback blocked. Click the page and try again.'));
+      const stream = event.streams[0] ?? new MediaStream([event.track]);
+      audio.srcObject = stream;
+      setRemoteReceived(true);
+      remoteMeterCleanup.current?.();
+      remoteMeterCleanup.current = startAudioMeter(stream, setRemoteLevel);
+      event.track.onended = () => {
+        setRemoteReceived(false);
+        setRemoteLevel(0);
+      };
+      void playRemoteAudio();
     };
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === 'connected') {
@@ -164,6 +376,9 @@ export default function Home() {
       setPhase('microphone');
       setStatus('Requesting microphone…');
       localStream.current = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      localMeterCleanup.current?.();
+      localMeterCleanup.current = startAudioMeter(localStream.current, setLocalLevel);
+      void refreshDevices();
       socketFailed.current = false;
       setPhase('signaling');
       setConnectionState('connecting');
@@ -205,6 +420,7 @@ export default function Home() {
           }
           if (message.type === 'answer' && message.payload && peer.current) await peer.current.setRemoteDescription(message.payload);
           if (message.type === 'ice-candidate' && message.payload && peer.current) await peer.current.addIceCandidate(message.payload);
+          if (message.type === 'transcript' && message.payload) setTranscript(message.payload.text);
           if (message.type === 'peer-left') {
             setPhase('waiting');
             setStatus('Peer left the room. Waiting for another caller…');
@@ -259,17 +475,67 @@ export default function Home() {
     peer.current?.close(); peer.current = null;
     localStream.current?.getTracks().forEach((track) => track.stop()); localStream.current = null;
     if (remoteAudio.current) remoteAudio.current.srcObject = null;
+    localMeterCleanup.current?.();
+    remoteMeterCleanup.current?.();
+    localMeterCleanup.current = null;
+    remoteMeterCleanup.current = null;
+    stopTranscription();
     socketFailed.current = false;
     if (statsTimer.current) clearInterval(statsTimer.current);
     statsTimer.current = null;
+    setLocalLevel(0);
+    setRemoteLevel(0);
+    setRemoteReceived(false);
+    setPlaybackState('waiting');
     setConnected(false); setClientId(''); setConnectionState('disconnected'); setPhase('idle'); setMuted(false); setStatus('Disconnected');
   }
 
   useEffect(() => () => {
     if (statsTimer.current) clearInterval(statsTimer.current);
+    localMeterCleanup.current?.();
+    remoteMeterCleanup.current?.();
+    stopTranscription();
     socket.current?.close(); peer.current?.close();
     localStream.current?.getTracks().forEach((track) => track.stop());
   }, []);
+
+  useEffect(() => {
+    void refreshDevices();
+    navigator.mediaDevices?.addEventListener('devicechange', refreshDevices);
+    return () => navigator.mediaDevices?.removeEventListener('devicechange', refreshDevices);
+  }, []);
+
+  async function testSpeaker() {
+    const audio = testToneAudio.current;
+    if (!audio) return;
+    try {
+      const context = new AudioContext();
+      const destination = context.createMediaStreamDestination();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.frequency.value = 540;
+      gain.gain.value = 0.12;
+      oscillator.connect(gain);
+      gain.connect(destination);
+      audio.srcObject = destination.stream;
+      const media = audio as HTMLMediaElement & { setSinkId?: (sinkId: string) => Promise<void> };
+      if (typeof media.setSinkId === 'function') {
+        await media.setSinkId(selectedOutputDevice.current);
+      }
+      await context.resume();
+      await audio.play();
+      oscillator.start();
+      setTimeout(() => {
+        oscillator.stop();
+        void context.close();
+        audio.srcObject = null;
+      }, 500);
+      setStatus('Speaker test tone played');
+    } catch {
+      setStatus('Speaker test failed. Check the browser output device.');
+    }
+
+  }
 
   return <main className="shell">
     <section className="panel">
@@ -293,9 +559,44 @@ export default function Home() {
       <div className="actions">
         {!connected ? <button onClick={join}>Join voice room</button> : <><button className="secondary" onClick={toggleMute}>{muted ? 'Unmute microphone' : 'Mute microphone'}</button><button className="danger" onClick={leave}>Leave call</button></>}
       </div>
+      <div className="device-controls">
+        <label htmlFor="input-device">Microphone input</label>
+        <select id="input-device" value={selectedInput} onChange={(event) => void switchInput(event.target.value)}>
+          {inputDevices.length === 0 && <option value="">No microphone found</option>}
+          {inputDevices.map((device, index) => <option key={device.deviceId} value={device.deviceId}>{device.label || `Microphone ${index + 1}`}</option>)}
+        </select>
+        <label htmlFor="output-device">Speaker output</label>
+        <select id="output-device" value={selectedOutput} onChange={(event) => void switchOutput(event.target.value)}>
+          {outputDevices.length === 0 && <option value="default">Default speaker</option>}
+          {outputDevices.map((device, index) => <option key={device.deviceId} value={device.deviceId}>{device.label || `Speaker ${index + 1}`}</option>)}
+        </select>
+      </div>
       {clientId && <div className="identity">Client ID: <code>{clientId}</code></div>}
       {clientId && <div className="identity">Network path: <code>{natStatus}</code></div>}
+      {connected && <div className="audio-check" aria-live="polite">
+        <div className="audio-card">
+          <div><strong>Your microphone</strong><span>{muted ? 'Muted' : localLevel > 2 ? 'Speaking detected' : 'Mic quiet'}</span></div>
+          <div className="meter"><i style={{ width: `${muted ? 0 : localLevel}%` }} /></div>
+        </div>
+        <div className="audio-card">
+          <div><strong>Remote audio</strong><span>{!remoteReceived ? 'Waiting for remote track' : remoteLevel > 2 ? 'Receiving audio' : 'Remote track quiet'}</span></div>
+          <div className="meter"><i style={{ width: `${remoteReceived ? remoteLevel : 0}%` }} /></div>
+        </div>
+      </div>}
+      {remoteReceived && playbackState !== 'playing' && <button className="secondary playback" onClick={playRemoteAudio}>
+        Enable remote audio
+      </button>}
+      {remoteReceived && <button className="secondary playback" onClick={testSpeaker}>Test speaker</button>}
+      {remoteReceived && <div className="identity">Playback: <code>{playbackState === 'playing' ? 'Playing' : playbackState === 'blocked' ? 'Blocked by browser' : 'Waiting'}</code></div>}
+      {connected && <div className="transcription">
+        <div><strong>Live transcription</strong><span>{transcriptionState === 'listening' ? 'Listening' : transcriptionState === 'starting' ? 'Starting…' : transcriptionState === 'error' ? 'Unavailable' : 'Off'}</span></div>
+        <p>{transcript || 'Start transcription to see the speaker’s words here.'}</p>
+        <button className="secondary" onClick={transcriptionState === 'listening' ? stopTranscription : startTranscription}>
+          {transcriptionState === 'listening' ? 'Stop transcription' : 'Start transcription'}
+        </button>
+      </div>}
       <audio ref={remoteAudio} autoPlay playsInline />
+      <audio ref={testToneAudio} playsInline />
       <div className="note"><strong>How this works:</strong> Browser 1 creates an offer, the signaling server relays it to Browser 2, Browser 2 returns an answer, and WebRTC carries the microphone audio directly between them.</div>
       <div className="foot">WebRTC media · Node.js WebSocket signaling · No third-party signaling server</div>
     </section>

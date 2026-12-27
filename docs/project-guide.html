@@ -116,6 +116,22 @@ npm run dev</pre><p>Open <code>http://localhost:3000</code>.</p></div></div>
     <div class="step"><div class="number">6</div><div><strong>Test the call</strong><p>Use headphones. Speak in one browser and listen in the other. Test mute/unmute and leave.</p></div></div>
   </div>
 
+  <h2>6.1 Check whether audio is being sent and received</h2>
+  <div class="grid">
+    <div class="card"><strong>Your microphone indicator</strong><p>Shows <code>Speaking detected</code> when your browser sees microphone sound. It shows <code>Mic quiet</code> when the microphone exists but no sound is being detected.</p></div>
+    <div class="card"><strong>Remote audio indicator</strong><p>Shows <code>Receiving audio</code> when the other browser's sound reaches this browser. It shows <code>Remote track quiet</code> if the track is connected but the other browser is silent or muted.</p></div>
+  </div>
+  <p>If the browser shows <code>Call connected</code> but the remote indicator remains <code>Waiting for remote track</code>, the peer connection exists but the remote audio track has not arrived. If it says <code>Remote track quiet</code>, the track arrived but no sound level is detected.</p>
+  <p>If the remote indicator says <code>Receiving audio</code> but you still cannot hear anything, the browser may have blocked autoplay. Click <code>Enable remote audio</code> in the receiving browser. The page then shows <code>Playback: Playing</code> when the browser output is active.</p>
+  <p>If the speaker test tone works but remote voice does not, switch the <code>Microphone input</code> and <code>Speaker output</code> selectors on the call page. The microphone selector changes the track sent to the peer. The speaker selector changes the browser output sink used by the remote audio element.</p>
+
+  <h2>6.2 Show a transcription when speaker output is not available</h2>
+  <div class="grid">
+    <div class="card"><strong>Start transcription</strong><p>Click this button in the browser that is speaking. Chromium-based browsers use their built-in speech recognition to convert the local microphone to words.</p></div>
+    <div class="card"><strong>Read the receiver transcript</strong><p>The signaling server relays the final transcript text to the paired browser. The receiver displays it in the Live transcription panel.</p></div>
+  </div>
+  <p><b>Important:</b> the standard browser speech-recognition API cannot directly listen to a remote WebRTC stream. This implementation transcribes the sender's local microphone and relays the text. It works in Chrome and Edge; Firefox may show <code>Live transcription is only supported in Chromium-based browsers.</code></p>
+
   <h2>7. Optional: run the AI service</h2>
   <p>The AI service is not required for the browser call. Run it only when you want the future Ollama chat endpoint.</p>
   <pre>cd D:\Project\ai-voice-agent-platform\services\ai
@@ -154,7 +170,7 @@ docker compose up -d postgres redis coturn</pre>
       <tr><td>Room capacity</td><td>A third client received <code>ROOM_FULL</code>.</td><td class="done">Pass</td></tr>
       <tr><td>Offer relay</td><td>A test offer reached the paired browser client.</td><td class="done">Pass</td></tr>
       <tr><td>WebRTC connected state</td><td>The browser displayed <code>Call connected</code>.</td><td class="done">Pass</td></tr>
-      <tr><td>Remote audio playback</td><td>Remote track fallback and explicit playback were implemented and production-built.</td><td class="done">Implemented</td></tr>
+      <tr><td>Remote audio playback</td><td>Remote track fallback, explicit playback, and live receive-level indication are implemented.</td><td class="done">Implemented</td></tr>
       <tr><td>Mute/unmute and leave</td><td>Track enable toggle, peer close, socket close, and media-track cleanup are implemented.</td><td class="done">Implemented</td></tr>
       <tr><td>TURN relay reporting</td><td>The browser reports the selected candidate type as TURN relay or direct/STUN.</td><td class="done">Implemented</td></tr>
     </tbody>

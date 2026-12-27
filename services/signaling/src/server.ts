@@ -8,7 +8,7 @@ const clientIds = new WeakMap<WebSocket, string>();
 const clientRooms = new WeakMap<WebSocket, string>();
 
 type SignalMessage = {
-  type: 'join' | 'offer' | 'answer' | 'ice-candidate' | 'leave' | 'ping';
+  type: 'join' | 'offer' | 'answer' | 'ice-candidate' | 'transcript' | 'leave' | 'ping';
   roomId?: string;
   payload?: unknown;
   targetId?: string;
@@ -62,7 +62,7 @@ wss.on('connection', (socket) => {
     const peers = [...members].filter(peer => peer !== socket);
     const target = message.targetId ? peers.find(peer => clientIds.get(peer) === message.targetId) : peers[0];
     if (!target) { send(socket, { type: 'error', code: 'PEER_NOT_FOUND' }); return; }
-    if (!['offer', 'answer', 'ice-candidate'].includes(message.type)) {
+    if (!['offer', 'answer', 'ice-candidate', 'transcript'].includes(message.type)) {
       send(socket, { type: 'error', code: 'UNSUPPORTED_MESSAGE' }); return;
     }
     send(target, { type: message.type, from: clientId, payload: message.payload });

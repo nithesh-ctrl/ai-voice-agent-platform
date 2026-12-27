@@ -46,6 +46,7 @@ This download may take several minutes.
 Open a new PowerShell terminal:
 
 cd D:\Project\ai-voice-agent-platform\services\signaling
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 npm install
 npm run dev
 

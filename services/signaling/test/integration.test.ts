@@ -112,6 +112,11 @@ test('handles identity, room capacity, relay, isolation, and cleanup', async () 
   const candidate = await nextMessage(second, 'candidate relay');
   assert.equal(candidate.type, 'ice-candidate');
 
+  send(first, { type: 'transcript', payload: { text: 'hello from browser one' } });
+  const transcript = await nextMessage(second, 'transcript relay');
+  assert.equal(transcript.type, 'transcript');
+  assert.equal((transcript.payload as { text?: string }).text, 'hello from browser one');
+
   send(first, { type: 'leave' });
   assert.equal((await nextMessage(first, 'first left')).type, 'left');
   assert.equal((await nextMessage(second, 'second peer-left')).type, 'peer-left');
