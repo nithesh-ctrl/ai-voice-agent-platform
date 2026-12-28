@@ -112,7 +112,8 @@ export default function Home() {
   const [remoteLevel, setRemoteLevel] = useState(0);
   const [remoteReceived, setRemoteReceived] = useState(false);
   const [playbackState, setPlaybackState] = useState<'waiting' | 'playing' | 'blocked'>('waiting');
-  const [transcript, setTranscript] = useState('');
+  const [localTranscript, setLocalTranscript] = useState('');
+  const [remoteTranscript, setRemoteTranscript] = useState('');
   const [transcriptionState, setTranscriptionState] = useState<'off' | 'starting' | 'listening' | 'error'>('off');
   const [inputDevices, setInputDevices] = useState<MediaDeviceInfo[]>([]);
   const [outputDevices, setOutputDevices] = useState<MediaDeviceInfo[]>([]);
@@ -212,7 +213,7 @@ export default function Home() {
       }
       const text = finalText.trim();
       if (text) {
-        setTranscript(text);
+        setLocalTranscript(text);
         send({ type: 'transcript', payload: { text } });
       }
     };
@@ -420,7 +421,7 @@ export default function Home() {
           }
           if (message.type === 'answer' && message.payload && peer.current) await peer.current.setRemoteDescription(message.payload);
           if (message.type === 'ice-candidate' && message.payload && peer.current) await peer.current.addIceCandidate(message.payload);
-          if (message.type === 'transcript' && message.payload) setTranscript(message.payload.text);
+          if (message.type === 'transcript' && message.payload) {setRemoteTranscript(message.payload.text);}
           if (message.type === 'peer-left') {
             setPhase('waiting');
             setStatus('Peer left the room. Waiting for another caller…');
@@ -589,12 +590,35 @@ export default function Home() {
       {remoteReceived && <button className="secondary playback" onClick={testSpeaker}>Test speaker</button>}
       {remoteReceived && <div className="identity">Playback: <code>{playbackState === 'playing' ? 'Playing' : playbackState === 'blocked' ? 'Blocked by browser' : 'Waiting'}</code></div>}
       {connected && <div className="transcription">
-        <div><strong>Live transcription</strong><span>{transcriptionState === 'listening' ? 'Listening' : transcriptionState === 'starting' ? 'Starting…' : transcriptionState === 'error' ? 'Unavailable' : 'Off'}</span></div>
-        <p>{transcript || 'Start transcription to see the speaker’s words here.'}</p>
-        <button className="secondary" onClick={transcriptionState === 'listening' ? stopTranscription : startTranscription}>
-          {transcriptionState === 'listening' ? 'Stop transcription' : 'Start transcription'}
-        </button>
-      </div>}
+      <div>
+        <strong>My Transcription</strong>
+        <span>
+          {transcriptionState === 'listening'
+            ? 'Listening'
+            : transcriptionState === 'starting'
+              ? 'Starting…'
+              : transcriptionState === 'error'
+                ? 'Unavailable'
+                : 'Off'}
+        </span>
+      </div>
+
+      <p>{localTranscript || 'Your recognized speech will appear here.'}</p>
+
+      <button
+        className="secondary"
+        onClick={transcriptionState === 'listening' ? stopTranscription : startTranscription}
+      >
+        {transcriptionState === 'listening' ? 'Stop transcription' : 'Start transcription'}
+      </button>
+
+      <div>
+        <strong>Remote Participant</strong>
+        <span>Received</span>
+      </div>
+
+      <p>{remoteTranscript || 'The other participant’s transcription will appear here.'}</p>
+    </div>}
       <audio ref={remoteAudio} autoPlay playsInline />
       <audio ref={testToneAudio} playsInline />
       <div className="note"><strong>How this works:</strong> Browser 1 creates an offer, the signaling server relays it to Browser 2, Browser 2 returns an answer, and WebRTC carries the microphone audio directly between them.</div>
