@@ -61,6 +61,7 @@ type SpeechRecognitionLike = {
 };
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 const SIGNALING_URL = process.env.NEXT_PUBLIC_SIGNALING_URL ?? 'ws://localhost:8080';
+const AI_WS_URL = process.env.NEXT_PUBLIC_AI_WS_URL ?? 'ws://localhost:8000/v1/audio/ws';
 const STUN_URL = process.env.NEXT_PUBLIC_STUN_URL ?? 'stun:stun.l.google.com:19302';
 const TURN_URL = process.env.NEXT_PUBLIC_TURN_URL;
 const TURN_USERNAME = process.env.NEXT_PUBLIC_TURN_USERNAME;
@@ -115,6 +116,8 @@ export default function Home() {
   const [localTranscript, setLocalTranscript] = useState('');
   const [remoteTranscript, setRemoteTranscript] = useState('');
   const [transcriptionState, setTranscriptionState] = useState<'off' | 'starting' | 'listening' | 'error'>('off');
+  const [aiStatus, setAiStatus] = useState('AI service not started');
+  const [aiResponse, setAiResponse] = useState('');
   const [inputDevices, setInputDevices] = useState<MediaDeviceInfo[]>([]);
   const [outputDevices, setOutputDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedInput, setSelectedInput] = useState('');
@@ -124,6 +127,12 @@ export default function Home() {
   const peer = useRef<RTCPeerConnection | null>(null);
   const localStream = useRef<MediaStream | null>(null);
   const remoteAudio = useRef<HTMLAudioElement | null>(null);
+  const aiAudio = useRef<HTMLAudioElement | null>(null);
+  const aiSocket = useRef<WebSocket | null>(null);
+  const aiCaptureContext = useRef<AudioContext | null>(null);
+  const aiCaptureProcessor = useRef<ScriptProcessorNode | null>(null);
+  const aiCaptureSource = useRef<MediaStreamAudioSourceNode | null>(null);
+  const aiAudioUrl = useRef('');
   const testToneAudio = useRef<HTMLAudioElement | null>(null);
   const statsTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const localMeterCleanup = useRef<(() => void) | null>(null);
@@ -133,6 +142,76 @@ export default function Home() {
 
   function send(message: object) {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(message));
+  }
+
+  function startAiCapture(stream: MediaStream) {
+    const sessionId = crypto.randomUUID();
+    const socket = new WebSocket(`${AI_WS_URL}/${sessionId}`);
+    aiSocket.current = socket;
+    setAiStatus('Connecting to AI service…');
+
+    socket.onopen = () => {
+      setAiStatus('AI listening');
+      const context = new AudioContext({ sampleRate: 16000 });
+      aiCaptureContext.current = context;
+      const source = context.createMediaStreamSource(stream);
+      aiCaptureSource.current = source;
+      const processor = context.createScriptProcessor(4096, 1, 1);
+      aiCaptureProcessor.current = processor;
+      const silent = context.createGain();
+      silent.gain.value = 0;
+      source.connect(processor);
+      processor.connect(silent);
+      silent.connect(context.destination);
+      processor.onaudioprocess = (event) => {
+        if (socket.readyState !== WebSocket.OPEN) return;
+        const input = event.inputBuffer.getChannelData(0);
+        const pcm = new Int16Array(input.length);
+        input.forEach((sample, index) => {
+          const clamped = Math.max(-1, Math.min(1, sample));
+          pcm[index] = clamped < 0 ? clamped * 32768 : clamped * 32767;
+        });
+        socket.send(pcm.buffer);
+      };
+      void context.resume();
+    };
+
+    socket.onmessage = async (event) => {
+      try {
+        const result = JSON.parse(event.data) as {
+          type?: string;
+          transcript?: string;
+          response?: string;
+          audioBase64?: string;
+          audioFormat?: string;
+          latencyMs?: number;
+          error?: string;
+        };
+        if (result.type === 'no-speech') return;
+        if (result.type === 'pipeline-error') {
+          setAiStatus(result.error ?? 'AI pipeline error');
+          return;
+        }
+        if (result.type !== 'ai-response') return;
+        setLocalTranscript(result.transcript ?? '');
+        setAiResponse(result.response ?? '');
+        setAiStatus(`AI response ready · ${result.latencyMs ?? 0} ms`);
+        if (!result.audioBase64 || !aiAudio.current) return;
+        const bytes = Uint8Array.from(atob(result.audioBase64), (char) => char.charCodeAt(0));
+        const blob = new Blob([bytes], { type: result.audioFormat ?? 'audio/wav' });
+        if (aiAudioUrl.current) URL.revokeObjectURL(aiAudioUrl.current);
+        aiAudioUrl.current = URL.createObjectURL(blob);
+        aiAudio.current.src = aiAudioUrl.current;
+        const media = aiAudio.current as HTMLMediaElement & { setSinkId?: (sinkId: string) => Promise<void> };
+        if (typeof media.setSinkId === 'function') await media.setSinkId(selectedOutputDevice.current);
+        await aiAudio.current.play();
+      } catch (error) {
+        setAiStatus(error instanceof Error ? error.message : 'AI response playback failed');
+      }
+    };
+
+    socket.onerror = () => setAiStatus('AI service unavailable');
+    socket.onclose = () => setAiStatus('AI service disconnected');
   }
 
   async function refreshDevices() {
@@ -163,6 +242,14 @@ export default function Home() {
       localStream.current = stream;
       localMeterCleanup.current?.();
       localMeterCleanup.current = startAudioMeter(stream, setLocalLevel);
+      aiSocket.current?.close();
+      aiCaptureProcessor.current?.disconnect();
+      aiCaptureSource.current?.disconnect();
+      aiCaptureContext.current?.close();
+      aiCaptureProcessor.current = null;
+      aiCaptureSource.current = null;
+      aiCaptureContext.current = null;
+      startAiCapture(stream);
       setSelectedInput(deviceId);
       setStatus('Microphone input changed');
       void refreshDevices();
@@ -377,6 +464,7 @@ export default function Home() {
       setPhase('microphone');
       setStatus('Requesting microphone…');
       localStream.current = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      startAiCapture(localStream.current);
       localMeterCleanup.current?.();
       localMeterCleanup.current = startAudioMeter(localStream.current, setLocalLevel);
       void refreshDevices();
@@ -478,6 +566,18 @@ export default function Home() {
     if (remoteAudio.current) remoteAudio.current.srcObject = null;
     localMeterCleanup.current?.();
     remoteMeterCleanup.current?.();
+    aiSocket.current?.close();
+    aiSocket.current = null;
+    aiCaptureProcessor.current?.disconnect();
+    aiCaptureSource.current?.disconnect();
+    aiCaptureContext.current?.close();
+    aiCaptureProcessor.current = null;
+    aiCaptureSource.current = null;
+    aiCaptureContext.current = null;
+    if (aiAudioUrl.current) URL.revokeObjectURL(aiAudioUrl.current);
+    aiAudioUrl.current = '';
+    setAiStatus('AI service not started');
+    setAiResponse('');
     localMeterCleanup.current = null;
     remoteMeterCleanup.current = null;
     stopTranscription();
@@ -495,6 +595,11 @@ export default function Home() {
     if (statsTimer.current) clearInterval(statsTimer.current);
     localMeterCleanup.current?.();
     remoteMeterCleanup.current?.();
+    aiSocket.current?.close();
+    aiCaptureProcessor.current?.disconnect();
+    aiCaptureSource.current?.disconnect();
+    aiCaptureContext.current?.close();
+    if (aiAudioUrl.current) URL.revokeObjectURL(aiAudioUrl.current);
     stopTranscription();
     socket.current?.close(); peer.current?.close();
     localStream.current?.getTracks().forEach((track) => track.stop());
@@ -590,6 +695,10 @@ export default function Home() {
       {remoteReceived && <button className="secondary playback" onClick={testSpeaker}>Test speaker</button>}
       {remoteReceived && <div className="identity">Playback: <code>{playbackState === 'playing' ? 'Playing' : playbackState === 'blocked' ? 'Blocked by browser' : 'Waiting'}</code></div>}
       {connected && <div className="transcription">
+        <div><strong>AI voice agent</strong><span>{aiStatus}</span></div>
+        <p>{aiResponse || 'Speak to the microphone. The AI response will appear here.'}</p>
+      </div>}
+      {connected && <div className="transcription">
       <div>
         <strong>My Transcription</strong>
         <span>
@@ -620,6 +729,7 @@ export default function Home() {
       <p>{remoteTranscript || 'The other participant’s transcription will appear here.'}</p>
     </div>}
       <audio ref={remoteAudio} autoPlay playsInline />
+      <audio ref={aiAudio} playsInline />
       <audio ref={testToneAudio} playsInline />
       <div className="note"><strong>How this works:</strong> Browser 1 creates an offer, the signaling server relays it to Browser 2, Browser 2 returns an answer, and WebRTC carries the microphone audio directly between them.</div>
       <div className="foot">WebRTC media · Node.js WebSocket signaling · No third-party signaling server</div>

@@ -55,6 +55,10 @@ uvicorn app.main:app --reload --port 8000
 
 Health: `http://localhost:8000/health`. Chat endpoint: `POST http://localhost:8000/v1/chat`.
 
+The AI service also accepts browser PCM audio at `ws://localhost:8000/v1/audio/ws/<session-id>`.
+It performs RMS VAD, faster-whisper transcription, Ollama response generation, and Piper synthesis.
+The browser sends the active microphone stream to this endpoint and plays the returned WAV response.
+
 ## Run web client
 
 ```bash

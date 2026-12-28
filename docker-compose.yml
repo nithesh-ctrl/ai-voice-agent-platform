@@ -27,6 +27,27 @@ services:
     ports: ["11434:11434"]
     volumes: ["ollama_data:/root/.ollama"]
 
+  ai:
+    build:
+      context: ./services/ai
+    container_name: voice-agent-ai
+    environment:
+      OLLAMA_URL: http://host.docker.internal:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-90}
+      WHISPER_MODEL: ${WHISPER_MODEL:-base}
+      WHISPER_DEVICE: ${WHISPER_DEVICE:-cpu}
+      WHISPER_LANGUAGE: ${WHISPER_LANGUAGE:-en}
+      VAD_THRESHOLD: ${VAD_THRESHOLD:-0.035}
+      VAD_SILENCE_MS: ${VAD_SILENCE_MS:-700}
+      PIPER_BIN: ${PIPER_BIN:-piper}
+      PIPER_MODEL: ${PIPER_MODEL:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports: ["8000:8000"]
+    depends_on:
+      - ollama
+
   coturn:
     image: coturn/coturn:latest
     container_name: voice-agent-coturn

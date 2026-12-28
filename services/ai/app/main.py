@@ -1,12 +1,24 @@
 from __future__ import annotations
-import os
+import time
+from uuid import uuid4
+
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
+from .config import Settings
+from .pipeline import VoicePipeline
+from .business import AgentConfig, AgentConfigStore, AdapterRegistry, BusinessError, BusinessService, GymAdapter
+from .audit import AuditLog
+
 app = FastAPI(title="Voice Agent AI Service", version="0.1.0")
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
+settings = Settings.from_env()
+pipeline = VoicePipeline(settings)
+registry = AdapterRegistry()
+registry.register("gym", GymAdapter())
+config_store = AgentConfigStore()
+business = BusinessService(registry, config_store)
+audit_log = AuditLog()
 
 class ChatRequest(BaseModel):
     text: str = Field(min_length=1, max_length=8000)
@@ -16,14 +28,54 @@ class ChatResponse(BaseModel):
     response: str
     model: str
 
+class AgentConfigRequest(BaseModel):
+    agent_id: str = Field(min_length=1)
+    business_id: str = Field(min_length=1)
+    system_prompt: str = Field(min_length=1)
+    enabled_actions: list[str] = Field(min_length=1)
+    api_base_url: str = Field(min_length=1)
+    api_token: str = Field(min_length=1)
+    tenant_id: str = Field(min_length=1)
+
+class ActionRequest(BaseModel):
+    agent_id: str
+    action: str
+    entities: dict[str, object] = Field(default_factory=dict)
+    confirmed: bool = False
+
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "ai", "llm": "ollama", "model": OLLAMA_MODEL}
+    ollama_status = "unavailable"
+    try:
+        async with httpx.AsyncClient(timeout=2) as client:
+            result = await client.get(f"{settings.ollama_url}/api/tags")
+            ollama_status = "ready" if result.is_success else "unavailable"
+    except httpx.HTTPError:
+        pass
+    whisper_status = "available"
+    try:
+        from faster_whisper import WhisperModel  # noqa: F401
+    except ImportError:
+        whisper_status = "not-installed"
+    piper_status = "configured" if settings.piper_model else "not-configured"
+    ready = ollama_status == "ready" and whisper_status == "available" and piper_status == "configured"
+    return {
+        "status": "ready" if ready else "degraded",
+        "service": "ai",
+        "llm": "ollama",
+        "model": settings.ollama_model,
+        "whisper": settings.whisper_model,
+        "vadThreshold": settings.vad_threshold,
+        "ollama": ollama_status,
+        "whisper": whisper_status,
+        "piper": piper_status,
+        "activeSessions": len(pipeline.sessions),
+    }
 
 @app.post("/v1/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
     payload = {
-        "model": OLLAMA_MODEL,
+        "model": settings.ollama_model,
         "stream": False,
         "messages": [
             {"role": "system", "content": request.system_prompt},
@@ -31,12 +83,74 @@ async def chat(request: ChatRequest):
         ],
     }
     try:
-        async with httpx.AsyncClient(timeout=90) as client:
-            result = await client.post(f"{OLLAMA_URL}/api/chat", json=payload)
+        async with httpx.AsyncClient(timeout=settings.ollama_timeout) as client:
+            result = await client.post(f"{settings.ollama_url}/api/chat", json=payload)
             result.raise_for_status()
             data = result.json()
-        return ChatResponse(response=data["message"]["content"], model=OLLAMA_MODEL)
+        return ChatResponse(response=data["message"]["content"], model=settings.ollama_model)
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail=f"Ollama request failed: {exc.__class__.__name__}") from exc
     except (KeyError, ValueError) as exc:
         raise HTTPException(status_code=502, detail="Unexpected Ollama response") from exc
+
+@app.websocket("/v1/audio/ws/{session_id}")
+async def audio_websocket(websocket: WebSocket, session_id: str):
+    await websocket.accept()
+    try:
+        while True:
+            pcm = await websocket.receive_bytes()
+            try:
+                result = await pipeline.process(session_id, pcm)
+                if result:
+                    await websocket.send_json(result)
+            except (RuntimeError, httpx.HTTPError, KeyError, ValueError) as exc:
+                await websocket.send_json({
+                    "type": "pipeline-error",
+                    "sessionId": session_id,
+                    "error": str(exc),
+                })
+    except WebSocketDisconnect:
+        pipeline.close_session(session_id)
+
+@app.delete("/v1/sessions/{session_id}")
+async def close_session(session_id: str):
+    pipeline.close_session(session_id)
+    return {"closed": True, "sessionId": session_id}
+
+@app.get("/v1/sessions/{session_id}/metrics")
+async def session_metrics(session_id: str):
+    return pipeline.get_metrics(session_id)
+
+@app.post("/v1/business/config")
+async def configure_agent(request: AgentConfigRequest):
+    try:
+        config_store.add(AgentConfig(
+            request.agent_id,
+            request.business_id,
+            request.system_prompt,
+            tuple(request.enabled_actions),
+            request.api_base_url,
+            request.api_token,
+            request.tenant_id,
+        ))
+        return {"ok": True, "agentId": request.agent_id}
+    except BusinessError as exc:
+        raise HTTPException(status_code=400, detail={"code": exc.code, "message": exc.message}) from exc
+
+@app.post("/v1/business/action")
+async def execute_business_action(request: ActionRequest):
+    started = time.perf_counter()
+    correlation_id = uuid4().hex
+    try:
+        if request.action.endswith("trial_enquiry") and not request.confirmed:
+            raise BusinessError("CONFIRMATION_REQUIRED", "The caller must confirm the details before submission.")
+        result = await business.execute(request.agent_id, request.action, request.entities)
+        audit_log.record(request.agent_id, request.action, "success", (time.perf_counter() - started) * 1000, correlation_id)
+        return result.to_dict()
+    except BusinessError as exc:
+        audit_log.record(request.agent_id, request.action, "error", (time.perf_counter() - started) * 1000, correlation_id)
+        raise HTTPException(status_code=400, detail={"code": exc.code, "message": exc.message}) from exc
+
+@app.get("/v1/business/audit/{session_id}")
+async def business_audit(session_id: str):
+    return {"sessionId": session_id, "events": audit_log.for_session(session_id)}

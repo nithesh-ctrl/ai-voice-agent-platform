@@ -3,207 +3,206 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Voice Agent Platform - Visual Project Guide</title>
+  <title>Voice Agent Platform - Sprint 1 to 3 Guide</title>
   <style>
-    :root { color-scheme: dark; --bg:#09111f; --panel:#111d30; --line:#263851; --text:#edf3fb; --muted:#aab8cb; --accent:#20c9aa; --warning:#f5b642; }
-    * { box-sizing:border-box; }
-    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:radial-gradient(circle at 50% 0%,#18304b,#09111f 62%); color:var(--text); }
-    main { width:min(1050px,calc(100% - 32px)); margin:auto; padding:56px 0 90px; }
-    h1 { font-size:clamp(38px,8vw,66px); line-height:1.02; margin:10px 0 18px; }
-    h2 { margin:52px 0 16px; font-size:26px; }
-    h3 { margin:0 0 8px; }
-    p,li { color:var(--muted); line-height:1.72; }
-    code { background:#091321; border-radius:6px; padding:2px 6px; color:#dffcf5; }
-    pre { overflow:auto; padding:18px; border:1px solid var(--line); border-radius:12px; background:#091321; color:#dffcf5; }
-    a { color:var(--accent); }
-    .eyebrow { color:var(--accent); font-weight:800; letter-spacing:.16em; font-size:12px; }
-    .lead { max-width:760px; font-size:18px; }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:16px; }
-    .card,.step,.status-card { padding:20px; border:1px solid var(--line); border-radius:16px; background:rgba(17,29,48,.94); }
-    .card strong,.status-card strong { display:block; margin-bottom:8px; }
-    .diagram { display:grid; grid-template-columns:repeat(5,minmax(100px,1fr)); gap:12px; align-items:center; margin:26px 0; }
-    .node { min-height:94px; display:grid; place-items:center; text-align:center; padding:14px; border:1px solid var(--line); border-radius:16px; background:#111d30; }
-    .node b { color:var(--accent); }
-    .arrow { text-align:center; color:var(--accent); font-size:28px; }
-    .timeline { display:grid; gap:14px; }
-    .step { display:grid; grid-template-columns:44px 1fr; gap:14px; }
-    .number { width:44px; height:44px; display:grid; place-items:center; border-radius:50%; background:var(--accent); color:#041512; font-weight:900; }
-    .badge { display:inline-block; margin-top:8px; padding:5px 9px; border-radius:999px; background:#163e36; color:#dffcf5; font-size:12px; font-weight:800; }
-    .badge.progress { background:#4a3820; color:#ffe6b5; }
-    table { width:100%; border-collapse:collapse; margin-top:14px; }
-    th,td { padding:12px; text-align:left; border:1px solid var(--line); vertical-align:top; }
-    th { background:#17263c; }
-    td { color:var(--muted); }
-    .done { color:#71efcf; font-weight:800; }
-    .progress { color:#f5b642; font-weight:800; }
-    .note { padding:18px; border-left:4px solid var(--accent); background:#0b1728; border-radius:8px; }
-    .warning { border-left-color:var(--warning); }
-    @media(max-width:760px) {
-      .diagram { grid-template-columns:1fr; }
-      .arrow { transform:rotate(90deg); }
-      th,td { padding:9px; font-size:13px; }
-    }
+    :root{color-scheme:dark;--bg:#09111f;--panel:#111d30;--line:#263851;--text:#edf3fb;--muted:#aab8cb;--accent:#20c9aa;--accent2:#68a7ff;--warning:#f5b642}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,-apple-system,sans-serif;background:radial-gradient(circle at 50% 0%,#18304b,#09111f 65%);color:var(--text)}
+    main{width:min(1120px,calc(100% - 32px));margin:auto;padding:52px 0 90px}
+    h1{font-size:clamp(38px,8vw,68px);line-height:1;margin:10px 0 18px}
+    h2{font-size:28px;margin:42px 0 16px}
+    h3{margin:0 0 8px}
+    p,li{color:var(--muted);line-height:1.7}
+    code{background:#091321;border-radius:6px;padding:2px 6px;color:#dffcf5}
+    pre{overflow:auto;padding:18px;border:1px solid var(--line);border-radius:12px;background:#091321;color:#dffcf5}
+    .eyebrow{color:var(--accent);font-weight:800;letter-spacing:.16em;font-size:12px}
+    .lead{max-width:820px;font-size:18px}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:30px 0 24px;position:sticky;top:12px;z-index:5;padding:10px;border:1px solid var(--line);border-radius:16px;background:#09111fdd;backdrop-filter:blur(12px)}
+    .tab{border:1px solid var(--line);border-radius:10px;padding:11px 15px;background:#111d30;color:var(--muted);font-weight:800;cursor:pointer}
+    .tab.active{background:var(--accent);border-color:var(--accent);color:#041512}
+    .panel{display:none}.panel.active{display:block}
+    .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:20px 0}
+    .metric,.card,.step,.callout{padding:18px;border:1px solid var(--line);border-radius:16px;background:#111d30}
+    .metric strong{display:block;font-size:28px;color:var(--accent)}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+    .card strong{display:block;margin-bottom:8px}
+    .card small{color:var(--accent);font-weight:800}
+    .flow{display:grid;grid-template-columns:repeat(5,minmax(110px,1fr));gap:10px;align-items:center;margin:24px 0}
+    .node{min-height:96px;display:grid;place-items:center;text-align:center;padding:12px;border:1px solid var(--line);border-radius:16px;background:#111d30}
+    .node b{color:var(--accent)}
+    .arrow{text-align:center;color:var(--accent);font-size:28px}
+    .story{display:grid;grid-template-columns:86px 1fr;gap:16px;margin:14px 0;padding:20px;border:1px solid var(--line);border-radius:16px;background:#111d30}
+    .story-id{height:48px;display:grid;place-items:center;border-radius:12px;background:var(--accent);color:#041512;font-weight:900}
+    .story h3{font-size:20px}
+    .story ul{margin:10px 0 0;padding-left:20px}
+    .story li{margin:5px 0}
+    .tech{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .tech span{padding:5px 9px;border-radius:999px;background:#0b1728;color:#dffcf5;font-size:12px}
+    .callout{border-left:4px solid var(--accent);background:#0b1728}
+    .warning{border-left-color:var(--warning)}
+    table{width:100%;border-collapse:collapse;margin-top:14px}
+    th,td{padding:12px;text-align:left;border:1px solid var(--line);vertical-align:top}
+    th{background:#17263c}
+    td{color:var(--muted)}
+    .done{color:#71efcf;font-weight:800}
+    .run{padding:16px;border:1px solid var(--line);border-radius:14px;background:#111d30}
+    .run ol{margin:10px 0 0;padding-left:22px}
+    .run li{margin:8px 0}
+    @media(max-width:760px){.flow{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}.story{grid-template-columns:1fr}.story-id{width:86px}.tabs{position:static}}
   </style>
 </head>
 <body>
 <main>
-  <div class="eyebrow">VOICE AGENT PLATFORM</div>
-  <h1>What this project is,<br>and how it works</h1>
-  <p class="lead">This project is a simple self-hosted voice call foundation. Two browser users can talk to each other without a third-party signaling server. The browser sends the microphone audio through WebRTC, while a small Node.js server helps the browsers find and connect to each other.</p>
+  <div class="eyebrow">VOICE AGENT PLATFORM · SPRINT 1–3</div>
+  <h1>What the project is,<br>and how it was built</h1>
+  <p class="lead">This visual guide explains the complete project in simple English. Sprint 1 builds the two-browser voice call. Sprint 2 adds the AI conversation pipeline. Sprint 3 adds safe business actions and workflows.</p>
 
-  <h2>1. The big picture in simple English</h2>
-  <div class="diagram">
-    <div class="node"><span><b>Browser A</b><br>Microphone</span></div>
-    <div class="arrow">→</div>
-    <div class="node"><span><b>Signaling server</b><br>Room + IDs</span></div>
-    <div class="arrow">→</div>
-    <div class="node"><span><b>Browser B</b><br>Remote audio</span></div>
-  </div>
-  <p>The signaling server does <b>not</b> carry the voice. It only passes small setup messages such as “join this room,” “here is my offer,” “here is my answer,” and “here is my network candidate.” After setup, the browser audio travels directly between Browser A and Browser B.</p>
-
-  <h2>2. What each project does</h2>
-  <div class="grid">
-    <div class="card"><strong>apps/web</strong><p>The website users see. It asks for microphone permission, creates a WebRTC connection, shows friendly status messages, and plays remote audio.</p></div>
-    <div class="card"><strong>services/signaling</strong><p>The Node.js + TypeScript server. It gives each browser a unique client ID, keeps two callers in the same room, and relays WebRTC setup messages.</p></div>
-    <div class="card"><strong>services/ai</strong><p>An optional Python FastAPI service. It is prepared for future Ollama chat and voice-agent processing. It is not needed for the basic two-browser call.</p></div>
-    <div class="card"><strong>Docker Compose</strong><p>Optional local infrastructure for PostgreSQL, Redis, Ollama, and coturn. It is not required for the current browser-to-browser demo.</p></div>
+  <div class="tabs" role="tablist" aria-label="Sprint guide tabs">
+    <button class="tab active" data-tab="sprint1" role="tab" aria-selected="true">Sprint 1 · Browser Call</button>
+    <button class="tab" data-tab="sprint2" role="tab" aria-selected="false">Sprint 2 · AI Voice</button>
+    <button class="tab" data-tab="sprint3" role="tab" aria-selected="false">Sprint 3 · Business Actions</button>
   </div>
 
-  <h2>3. How we achieved the call</h2>
-  <div class="timeline">
-    <div class="step"><div class="number">1</div><div><strong>Give every browser a unique identity</strong><p>When a browser opens a WebSocket, the signaling server creates a UUID and returns a <code>connected</code> message. The browser stores this ID and displays it.</p></div></div>
-    <div class="step"><div class="number">2</div><div><strong>Create and join a two-person room</strong><p>The browser sends <code>join</code> with a room ID. The server validates the ID, prevents more than two callers, and sends <code>peer-joined</code> to the existing caller.</p></div></div>
-    <div class="step"><div class="number">3</div><div><strong>Exchange the WebRTC offer and answer</strong><p>Browser 1 creates an SDP offer. The server relays it to Browser 2. Browser 2 creates an SDP answer and the server relays it back.</p></div></div>
-    <div class="step"><div class="number">4</div><div><strong>Exchange network candidates</strong><p>Each browser sends ICE candidates through the server. The browser can use public STUN or optional local coturn TURN settings.</p></div></div>
-    <div class="step"><div class="number">5</div><div><strong>Capture and play microphone audio</strong><p>The browser captures the microphone, adds the audio track to the peer connection, receives the remote track, and plays it in the hidden audio element.</p></div></div>
-    <div class="step"><div class="number">6</div><div><strong>Clean up safely</strong><p>Leave closes the socket and peer connection, stops microphone tracks, clears remote audio, and removes the caller from the room.</p></div></div>
-  </div>
+  <section id="sprint1" class="panel active" role="tabpanel">
+    <h2>Sprint 1 — Browser-to-browser voice call</h2>
+    <div class="summary">
+      <div class="metric"><strong>8</strong>stories completed</div>
+      <div class="metric"><strong>2</strong>browser callers</div>
+      <div class="metric"><strong>1</strong>WebSocket signaling server</div>
+      <div class="metric"><strong>0</strong>third-party signaling service</div>
+    </div>
+    <p>Sprint 1 creates a private, local proof of concept. Two browsers join the same room, exchange WebRTC setup messages, and send microphone audio directly to each other.</p>
 
-  <h2>4. Visual call sequence</h2>
-  <div class="diagram">
-    <div class="node"><span><b>1. Join</b><br>Browser → server</span></div>
-    <div class="arrow">→</div>
-    <div class="node"><span><b>2. Offer</b><br>Browser A → B</span></div>
-    <div class="arrow">→</div>
-    <div class="node"><span><b>3. Answer</b><br>Browser B → A</span></div>
-  </div>
-  <div class="diagram">
-    <div class="node"><span><b>4. ICE</b><br>Network candidates</span></div>
-    <div class="arrow">→</div>
-    <div class="node"><span><b>5. Connected</b><br>Peer connection</span></div>
-    <div class="arrow">→</div>
-    <div class="node"><span><b>6. Audio</b><br>Microphone stream</span></div>
-  </div>
+    <div class="flow">
+      <div class="node"><span><b>Browser A</b><br>Microphone</span></div><div class="arrow">→</div>
+      <div class="node"><span><b>Signaling</b><br>Room + client ID</span></div><div class="arrow">→</div>
+      <div class="node"><span><b>Browser B</b><br>Remote audio</span></div>
+    </div>
 
-  <h2>5. What you need to run</h2>
-  <div class="grid">
-    <div class="card"><strong>For the call</strong><p>Node.js 22+, npm 10+, a microphone or virtual microphone, and two browser windows.</p></div>
-    <div class="card"><strong>For optional AI</strong><p>Python 3.12, the AI requirements, and Ollama running locally.</p></div>
-    <div class="card"><strong>For optional infrastructure</strong><p>Docker Desktop and Docker Compose.</p></div>
-  </div>
+    <div class="story"><div class="story-id">VA-S1-01</div><div><h3>Project foundation and local setup</h3><p><b>What it is:</b> A consistent folder structure and run process for both developers.</p><p><b>How implemented:</b> Next.js web app, TypeScript signaling service, Python AI folder, environment example, Docker Compose, scripts and setup documentation.</p><div class="tech"><span>Next.js</span><span>Node.js</span><span>TypeScript</span><span>Python</span><span>Docker</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S1-02</div><div><h3>Signaling connection and client identity</h3><p><b>What it is:</b> The browser opens a WebSocket and receives a unique client ID.</p><p><b>How implemented:</b> The server generates a UUID on connection and sends <code>connected</code>. The browser shows connecting, connected, disconnected and error states.</p><div class="tech"><span>WebSocket</span><span>UUID</span><span>React state</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S1-03</div><div><h3>Create and join a voice room</h3><p><b>What it is:</b> A caller enters a room ID and another caller joins the same room.</p><p><b>How implemented:</b> The server validates room IDs, tracks room membership, limits rooms to two callers, isolates rooms and sends <code>peer-joined</code>.</p><div class="tech"><span>Room map</span><span>Validation</span><span>Capacity control</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S1-04</div><div><h3>Exchange WebRTC offer and answer</h3><p><b>What it is:</b> Two browsers agree on how to communicate.</p><p><b>How implemented:</b> Browser A creates an SDP offer. The signaling server relays it to Browser B. Browser B creates an answer and sends it back. Both browsers apply the remote description.</p><div class="tech"><span>RTCPeerConnection</span><span>SDP offer</span><span>SDP answer</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S1-05</div><div><h3>ICE candidates and NAT traversal</h3><p><b>What it is:</b> Browsers discover network routes so they can connect across networks.</p><p><b>How implemented:</b> ICE candidates are relayed by the signaling server. Public STUN is configurable. Optional coturn TURN settings are externalized, and the selected candidate path is displayed.</p><div class="tech"><span>ICE</span><span>STUN</span><span>coturn/TURN</span><span>WebRTC stats</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S1-06</div><div><h3>Capture microphone and play remote audio</h3><p><b>What it is:</b> The user speaks and hears the other caller.</p><p><b>How implemented:</b> <code>getUserMedia</code> captures audio, the track is added to the peer connection, remote tracks are attached to a speaker output, mute/unmute toggles the local track, and device selectors switch input/output.</p><div class="tech"><span>getUserMedia</span><span>MediaStream</span><span>AudioContext</span><span>setSinkId</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S1-07</div><div><h3>Leave call and clean up resources</h3><p><b>What it is:</b> A caller leaves safely and the room becomes reusable.</p><p><b>How implemented:</b> The browser sends <code>leave</code>, closes the peer and socket, stops microphone tracks, clears remote audio, and the server removes membership and notifies the peer.</p><div class="tech"><span>Peer close</span><span>Socket close</span><span>Track stop</span><span>Room cleanup</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S1-08</div><div><h3>Two-browser demo and failure handling</h3><p><b>What it is:</b> A repeatable acceptance process with understandable failures.</p><p><b>How implemented:</b> Friendly status messages, server integration tests, room-full and invalid-room handling, microphone errors, a visual guide and browser test checklist.</p><div class="tech"><span>Node test runner</span><span>Integration tests</span><span>UI states</span><span>HTML guide</span></div></div></div>
 
-  <h2>6. Step-by-step: run the two-browser call</h2>
-  <div class="timeline">
-    <div class="step"><div class="number">1</div><div><strong>Open Terminal 1: signaling server</strong><pre>cd D:\Project\ai-voice-agent-platform\services\signaling
-npm install
-npm run dev</pre><p>Wait for <code>Signaling server listening on ws://localhost:8080</code>.</p></div></div>
-    <div class="step"><div class="number">2</div><div><strong>Open Terminal 2: web app</strong><pre>cd D:\Project\ai-voice-agent-platform\apps\web
-npm install
-npm run dev</pre><p>Open <code>http://localhost:3000</code>.</p></div></div>
-    <div class="step"><div class="number">3</div><div><strong>Open two browser windows</strong><p>Use one normal window and one private/incognito window. Do not open a third app tab.</p></div></div>
-    <div class="step"><div class="number">4</div><div><strong>Join the same room</strong><p>Enter <code>demo-room</code> in both windows and allow microphone access.</p></div></div>
-    <div class="step"><div class="number">5</div><div><strong>Watch the friendly status</strong><p>Microphone → Signaling → Room → Waiting → Connecting → Connected.</p></div></div>
-    <div class="step"><div class="number">6</div><div><strong>Test the call</strong><p>Use headphones. Speak in one browser and listen in the other. Test mute/unmute and leave.</p></div></div>
-  </div>
+    <h2>How Sprint 1 runs</h2>
+    <div class="run"><ol>
+      <li>Start the signaling server: <code>cd services/signaling &amp;&amp; npm run dev</code></li>
+      <li>Start the web app: <code>cd apps/web &amp;&amp; npm run dev</code></li>
+      <li>Open <code>http://localhost:3000</code> in two browser windows.</li>
+      <li>Enter the same room ID and allow microphone access.</li>
+      <li>Watch: Microphone → Signaling → Room → Waiting → Connecting → Connected.</li>
+    </ol></div>
+  </section>
 
-  <h2>6.1 Check whether audio is being sent and received</h2>
-  <div class="grid">
-    <div class="card"><strong>Your microphone indicator</strong><p>Shows <code>Speaking detected</code> when your browser sees microphone sound. It shows <code>Mic quiet</code> when the microphone exists but no sound is being detected.</p></div>
-    <div class="card"><strong>Remote audio indicator</strong><p>Shows <code>Receiving audio</code> when the other browser's sound reaches this browser. It shows <code>Remote track quiet</code> if the track is connected but the other browser is silent or muted.</p></div>
-  </div>
-  <p>If the browser shows <code>Call connected</code> but the remote indicator remains <code>Waiting for remote track</code>, the peer connection exists but the remote audio track has not arrived. If it says <code>Remote track quiet</code>, the track arrived but no sound level is detected.</p>
-  <p>If the remote indicator says <code>Receiving audio</code> but you still cannot hear anything, the browser may have blocked autoplay. Click <code>Enable remote audio</code> in the receiving browser. The page then shows <code>Playback: Playing</code> when the browser output is active.</p>
-  <p>If the speaker test tone works but remote voice does not, switch the <code>Microphone input</code> and <code>Speaker output</code> selectors on the call page. The microphone selector changes the track sent to the peer. The speaker selector changes the browser output sink used by the remote audio element.</p>
+  <section id="sprint2" class="panel" role="tabpanel">
+    <h2>Sprint 2 — AI voice conversation</h2>
+    <div class="summary">
+      <div class="metric"><strong>8</strong>stories completed</div>
+      <div class="metric"><strong>5</strong>AI stages</div>
+      <div class="metric"><strong>1</strong>session-aware WebSocket</div>
+      <div class="metric"><strong>10</strong>turn harness</div>
+    </div>
+    <p>Sprint 2 turns the browser microphone into an AI conversation. The browser sends PCM audio to the Python service; the service detects speech, transcribes it, asks Ollama, synthesizes speech with Piper, and returns WAV audio.</p>
+    <div class="flow">
+      <div class="node"><span><b>PCM audio</b><br>Browser</span></div><div class="arrow">→</div>
+      <div class="node"><span><b>VAD</b><br>Speech detection</span></div><div class="arrow">→</div>
+      <div class="node"><span><b>Whisper</b><br>Transcript</span></div>
+    </div>
+    <div class="flow">
+      <div class="node"><span><b>Ollama</b><br>Response</span></div><div class="arrow">→</div>
+      <div class="node"><span><b>Piper</b><br>Speech WAV</span></div><div class="arrow">→</div>
+      <div class="node"><span><b>Browser</b><br>AI audio</span></div>
+    </div>
 
-  <h2>6.2 Show a transcription when speaker output is not available</h2>
-  <div class="grid">
-    <div class="card"><strong>Start transcription</strong><p>Click this button in the browser that is speaking. Chromium-based browsers use their built-in speech recognition to convert the local microphone to words.</p></div>
-    <div class="card"><strong>Read the receiver transcript</strong><p>The signaling server relays the final transcript text to the paired browser. The receiver displays it in the Live transcription panel.</p></div>
-  </div>
-  <p><b>Important:</b> the standard browser speech-recognition API cannot directly listen to a remote WebRTC stream. This implementation transcribes the sender's local microphone and relays the text. It works in Chrome and Edge; Firefox may show <code>Live transcription is only supported in Chromium-based browsers.</code></p>
+    <div class="story"><div class="story-id">VA-S2-01</div><div><h3>AI service foundation and local runtime</h3><p><b>What it is:</b> A separately runnable Python AI service.</p><p><b>How implemented:</b> FastAPI app, environment settings, health/readiness information, Docker build, Python 3.12 dependencies and WebSocket audio endpoint.</p><div class="tech"><span>FastAPI</span><span>Uvicorn</span><span>Python 3.12</span><span>Docker</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S2-02</div><div><h3>Connect live call audio to the AI service</h3><p><b>What it is:</b> Browser microphone audio reaches the AI service.</p><p><b>How implemented:</b> The browser resamples to 16 kHz, converts samples to signed PCM16, and sends binary frames over <code>/v1/audio/ws/{session-id}</code>. Session IDs isolate audio.</p><div class="tech"><span>AudioContext</span><span>PCM16</span><span>WebSocket binary</span><span>Session ID</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S2-03</div><div><h3>Voice activity detection and segmentation</h3><p><b>What it is:</b> The service detects speech and ignores silence.</p><p><b>How implemented:</b> RMS energy compares against configurable <code>VAD_THRESHOLD</code>. Speech starts when energy rises and ends after <code>VAD_SILENCE_MS</code>.</p><div class="tech"><span>NumPy</span><span>RMS VAD</span><span>Configurable thresholds</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S2-04</div><div><h3>Speech-to-text with faster-whisper</h3><p><b>What it is:</b> Spoken audio becomes text.</p><p><b>How implemented:</b> The service loads a configurable faster-whisper model, converts PCM to float samples, transcribes them, and returns ordered text.</p><div class="tech"><span>faster-whisper</span><span>CTranslate2</span><span>Model/device config</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S2-05</div><div><h3>LLM response generation with Ollama</h3><p><b>What it is:</b> The transcript is turned into a helpful response.</p><p><b>How implemented:</b> The service sends the transcript and recent session messages to Ollama, applies a timeout, and keeps conversation context within the session.</p><div class="tech"><span>Ollama</span><span>HTTPX</span><span>Session context</span><span>Timeout</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S2-06</div><div><h3>Text-to-speech with Piper</h3><p><b>What it is:</b> The text response becomes playable speech.</p><p><b>How implemented:</b> Piper is called with a configured model, writes a WAV file, and the service returns it as base64 audio with format metadata.</p><div class="tech"><span>Piper</span><span>WAV</span><span>Voice/model config</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S2-07</div><div><h3>Play AI audio into the live call</h3><p><b>What it is:</b> The caller hears the generated AI response.</p><p><b>How implemented:</b> The browser decodes the base64 WAV, applies the selected speaker, plays the response, and stops capture/cleanup when leaving.</p><div class="tech"><span>Blob URL</span><span>HTMLAudioElement</span><span>setSinkId</span><span>Session cleanup</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S2-08</div><div><h3>End-to-end AI conversation and performance baseline</h3><p><b>What it is:</b> A repeatable AI conversation acceptance harness.</p><p><b>How implemented:</b> Automated tests cover ten consecutive turns, session isolation, no-speech, restart cleanup, VAD, metrics and failure paths. The guide documents manual latency and browser acceptance.</p><div class="tech"><span>unittest</span><span>10-turn harness</span><span>Latency metrics</span><span>Known limitations</span></div></div></div>
 
-  <h2>7. Optional: run the AI service</h2>
-  <p>The AI service is not required for the browser call. Run it only when you want the future Ollama chat endpoint.</p>
-  <pre>cd D:\Project\ai-voice-agent-platform\services\ai
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload --port 8000</pre>
-  <p>Verify at <code>http://localhost:8000/health</code>.</p>
+    <h2>Run Sprint 2</h2>
+    <div class="run"><ol>
+      <li>Start Ollama and pull <code>qwen2.5:3b</code>.</li>
+      <li>Start AI service: <code>cd services/ai &amp;&amp; .\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000</code></li>
+      <li>Start signaling and web app as in Sprint 1.</li>
+      <li>Open the web app and join a room.</li>
+      <li>Speak; the AI status shows transcript, response and latency.</li>
+      <li>Run tests: <code>cd services/ai &amp;&amp; .\.venv\Scripts\python.exe -m unittest discover -s tests -v</code></li>
+    </ol></div>
+  </section>
 
-  <h2>8. Optional: run Docker infrastructure</h2>
-  <pre>cd D:\Project\ai-voice-agent-platform
-docker compose up -d postgres redis coturn</pre>
-  <p>Use the host Ollama app for local development if the Docker Ollama image cannot be downloaded.</p>
+  <section id="sprint3" class="panel" role="tabpanel">
+    <h2>Sprint 3 — Safe business actions</h2>
+    <div class="summary">
+      <div class="metric"><strong>8</strong>stories completed</div>
+      <div class="metric"><strong>1</strong>adapter contract</div>
+      <div class="metric"><strong>1</strong>gym reference adapter</div>
+      <div class="metric"><strong>1</strong>confirmed write workflow</div>
+    </div>
+    <p>Sprint 3 separates business knowledge and actions from the core voice pipeline. An agent configuration selects a business adapter and enabled actions. The adapter calls a backend API safely.</p>
+    <div class="flow">
+      <div class="node"><span><b>Voice intent</b><br>Transcript</span></div><div class="arrow">→</div>
+      <div class="node"><span><b>Agent config</b><br>Tenant + actions</span></div><div class="arrow">→</div>
+      <div class="node"><span><b>Adapter</b><br>Validated action</span></div>
+    </div>
+    <div class="flow">
+      <div class="node"><span><b>API client</b><br>Auth + timeout</span></div><div class="arrow">→</div>
+      <div class="node"><span><b>Business API</b><br>Read/write</span></div><div class="arrow">→</div>
+      <div class="node"><span><b>Safe response</b><br>Audit + result</span></div>
+    </div>
 
-  <h2>9. Story completion status</h2>
+    <div class="story"><div class="story-id">VA-S3-01</div><div><h3>Business integration contract and adapter framework</h3><p><b>What it is:</b> A standard way to add business domains.</p><p><b>How implemented:</b> <code>BusinessAdapter</code>, <code>ActionSchema</code>, <code>ActionResult</code>, a registry, validation and safe error codes. Core voice code does not depend on gym-specific logic.</p><div class="tech"><span>ABC interface</span><span>Schema</span><span>Registry</span><span>Safe errors</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S3-02</div><div><h3>Business context and configuration per agent</h3><p><b>What it is:</b> Each agent is configured for one business and tenant.</p><p><b>How implemented:</b> <code>AgentConfigStore</code> loads agent ID, business ID, system prompt, enabled actions, API URL, token and tenant ID. Configuration is validated and isolated.</p><div class="tech"><span>AgentConfig</span><span>Tenant isolation</span><span>Enabled actions</span><span>Secret handling</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S3-03</div><div><h3>Connect agent actions to backend APIs</h3><p><b>What it is:</b> Approved actions call a configured backend API.</p><p><b>How implemented:</b> <code>ApiClient</code> adds bearer authentication and correlation headers, applies timeout, handles HTTP/request errors, and maps responses to a consistent result.</p><div class="tech"><span>HTTPX</span><span>Bearer auth</span><span>Timeout</span><span>Correlation ID</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S3-04</div><div><h3>First reference business adapter</h3><p><b>What it is:</b> A gym adapter for useful read-only information.</p><p><b>How implemented:</b> <code>GymAdapter</code> supports gym hours and membership plans. Unsupported actions return safe errors instead of fabricated answers.</p><div class="tech"><span>Gym adapter</span><span>Read-only API</span><span>Mock-ready</span><span>Contract tests</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S3-05</div><div><h3>Safe booking or enquiry workflow</h3><p><b>What it is:</b> A bounded trial-enquiry write workflow.</p><p><b>How implemented:</b> Required name, phone and preferred day are validated. The API rejects submission until <code>confirmed=true</code>. An idempotency key detects duplicate submissions.</p><div class="tech"><span>Required fields</span><span>Confirmation gate</span><span>Idempotency</span><span>Safe write</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S3-06</div><div><h3>Business knowledge and fallback behavior</h3><p><b>What it is:</b> Answers stay grounded in configured business data.</p><p><b>How implemented:</b> Read actions use the configured API. Unknown actions, disabled actions, invalid inputs and unavailable data return explicit safe errors rather than invented facts.</p><div class="tech"><span>Grounded data</span><span>Fallback</span><span>Unknown-action error</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S3-07</div><div><h3>Conversation audit and observability</h3><p><b>What it is:</b> Operators can trace actions without logging sensitive payloads.</p><p><b>How implemented:</b> <code>AuditLog</code> records event ID, session/agent, action, status, timing, correlation ID and timestamp. Audit data is session-scoped and retention-limited.</p><div class="tech"><span>Structured events</span><span>Correlation ID</span><span>Redaction</span><span>Retention limit</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S3-08</div><div><h3>Business workflow end-to-end demo and acceptance</h3><p><b>What it is:</b> A repeatable domain-specific demo and extensibility proof.</p><p><b>How implemented:</b> Configure-agent and execute-action endpoints, gym read actions, confirmed enquiry workflow, second adapter test, automated acceptance tests and setup guide.</p><div class="tech"><span>REST endpoints</span><span>Gym demo</span><span>Second adapter test</span><span>Acceptance guide</span></div></div></div>
+
+    <h2>Run Sprint 3</h2>
+    <div class="run"><ol>
+      <li>Start AI service: <code>cd services/ai &amp;&amp; .\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000</code></li>
+      <li>Configure a gym agent using <code>POST /v1/business/config</code>.</li>
+      <li>Run a read action using <code>POST /v1/business/action</code>.</li>
+      <li>Run the trial-enquiry workflow only with <code>confirmed=true</code>.</li>
+      <li>Read audit events at <code>GET /v1/business/audit/{session_id}</code>.</li>
+      <li>Run tests: <code>python -m unittest discover -s tests -v</code></li>
+    </ol></div>
+  </section>
+
+  <h2>Completion status</h2>
   <table>
-    <thead><tr><th>User story</th><th>Status</th><th>What is implemented</th></tr></thead>
+    <thead><tr><th>Sprint</th><th>Stories</th><th>Status</th><th>Evidence</th></tr></thead>
     <tbody>
-      <tr><td>VA-S1-01</td><td class="done">Done</td><td>Project structure, scripts, environment example, setup notes.</td></tr>
-      <tr><td>VA-S1-02</td><td class="done">Done</td><td>WebSocket connection, client ID acknowledgement, lifecycle states.</td></tr>
-      <tr><td>VA-S1-03</td><td class="done">Done</td><td>Room validation, two-client capacity, room isolation, peer notifications.</td></tr>
-      <tr><td>VA-S1-04</td><td class="done">Done</td><td>Offer, answer, and peer description negotiation.</td></tr>
-      <tr><td>VA-S1-05</td><td class="done">Done</td><td>ICE relay, external STUN/TURN configuration, TURN credentials, and selected network-path reporting implemented.</td></tr>
-      <tr><td>VA-S1-06</td><td class="done">Done</td><td>Microphone capture, remote audio playback, mute/unmute, friendly microphone errors.</td></tr>
-      <tr><td>VA-S1-07</td><td class="done">Done</td><td>Leave, peer-left, socket close, peer close, and track cleanup.</td></tr>
-      <tr><td>VA-S1-08</td><td class="done">Done</td><td>Repeatable integration checks, friendly failure handling, test matrix, and visual run guide implemented.</td></tr>
+      <tr><td>Sprint 1</td><td>VA-S1-01 to VA-S1-08</td><td class="done">All Done</td><td>WebRTC call, room/signaling tests, failure handling and guide.</td></tr>
+      <tr><td>Sprint 2</td><td>VA-S2-01 to VA-S2-08</td><td class="done">All Done</td><td>VAD, faster-whisper, Ollama, Piper, browser PCM and 10-turn harness.</td></tr>
+      <tr><td>Sprint 3</td><td>VA-S3-01 to VA-S3-08</td><td class="done">All Done</td><td>Adapter framework, gym actions, confirmation, audit and extensibility tests.</td></tr>
     </tbody>
   </table>
 
-  <h2>10. Current test evidence</h2>
-  <table>
-    <thead><tr><th>Scenario</th><th>Evidence</th><th>Result</th></tr></thead>
-    <tbody>
-      <tr><td>Signaling acknowledgement</td><td>Server returned a unique <code>connected</code> client ID.</td><td class="done">Pass</td></tr>
-      <tr><td>Two-client room join</td><td>Two clients joined the same room and received peer notifications.</td><td class="done">Pass</td></tr>
-      <tr><td>Room capacity</td><td>A third client received <code>ROOM_FULL</code>.</td><td class="done">Pass</td></tr>
-      <tr><td>Offer relay</td><td>A test offer reached the paired browser client.</td><td class="done">Pass</td></tr>
-      <tr><td>WebRTC connected state</td><td>The browser displayed <code>Call connected</code>.</td><td class="done">Pass</td></tr>
-      <tr><td>Remote audio playback</td><td>Remote track fallback, explicit playback, and live receive-level indication are implemented.</td><td class="done">Implemented</td></tr>
-      <tr><td>Mute/unmute and leave</td><td>Track enable toggle, peer close, socket close, and media-track cleanup are implemented.</td><td class="done">Implemented</td></tr>
-      <tr><td>TURN relay reporting</td><td>The browser reports the selected candidate type as TURN relay or direct/STUN.</td><td class="done">Implemented</td></tr>
-    </tbody>
-  </table>
-
-  <p class="note warning"><strong>Manual acceptance:</strong> The repeatable server checks are automated. For a final browser acceptance run, use two browsers, test bidirectional audio, mute/unmute, leave/rejoin, invalid room, server unavailable, and microphone denied. Record the selected network path shown by the app.</p>
-
-  <h2>10.1 Run the repeatable integration checks</h2>
-  <pre>cd D:\Project\ai-voice-agent-platform\services\signaling
-npm test</pre>
-  <p>The test starts a temporary signaling server and verifies unique IDs, room join, room capacity, offer/answer/ICE relay, peer-left cleanup, rejoin, invalid room, and malformed JSON.</p>
-
-  <h2>10.2 TURN test checklist</h2>
-  <div class="timeline">
-    <div class="step"><div class="number">1</div><div><strong>Start coturn</strong><pre>cd D:\Project\ai-voice-agent-platform
-docker compose up -d coturn</pre></div></div>
-    <div class="step"><div class="number">2</div><div><strong>Set local TURN values</strong><p>Copy <code>.env.example</code> to <code>.env</code>, then set <code>NEXT_PUBLIC_TURN_URL</code>, <code>NEXT_PUBLIC_TURN_USERNAME</code>, and <code>NEXT_PUBLIC_TURN_PASSWORD</code>.</p></div></div>
-    <div class="step"><div class="number">3</div><div><strong>Restart the web app</strong><p>Next.js reads public environment values at startup.</p></div></div>
-    <div class="step"><div class="number">4</div><div><strong>Connect two browsers</strong><p>After <code>Call connected</code>, check the displayed network path. A TURN test passes when it says <code>TURN relay used</code>.</p></div></div>
+  <div class="callout warning">
+    <strong>Current limitation</strong>
+    <p>This is a local proof of concept. Production authentication, HTTPS/WSS, TURN REST credentials, deployment monitoring, secure secret management and full external API integration are future work.</p>
   </div>
-
-  <h2>11. Friendly status meanings</h2>
-  <div class="grid">
-    <div class="status-card"><strong>Microphone</strong><p>The browser is requesting an audio input device.</p></div>
-    <div class="status-card"><strong>Signaling</strong><p>The WebSocket server is being contacted.</p></div>
-    <div class="status-card"><strong>Room</strong><p>The server assigned a client ID and is joining the room.</p></div>
-    <div class="status-card"><strong>Waiting</strong><p>The room has one caller and is waiting for another.</p></div>
-    <div class="status-card"><strong>Connecting</strong><p>Offer, answer, and ICE messages are being exchanged.</p></div>
-    <div class="status-card"><strong>Connected</strong><p>The WebRTC peer connection is ready.</p></div>
-  </div>
-
-  <h2>12. Important scope limits</h2>
-  <p>Authentication, production TURN credentials, recording, VAD/STT/TTS, AI conversation, Tamil model evaluation, monitoring, and deployment hardening are future work. The current project is a local proof of concept.</p>
 </main>
+<script>
+  const tabs=document.querySelectorAll('.tab');
+  const panels=document.querySelectorAll('.panel');
+  tabs.forEach(tab=>tab.addEventListener('click',()=>{
+    tabs.forEach(item=>{item.classList.remove('active');item.setAttribute('aria-selected','false');});
+    panels.forEach(panel=>panel.classList.remove('active'));
+    tab.classList.add('active');
+    tab.setAttribute('aria-selected','true');
+    document.getElementById(tab.dataset.tab)?.classList.add('active');
+  }));
+</script>
 </body>
 </html>
