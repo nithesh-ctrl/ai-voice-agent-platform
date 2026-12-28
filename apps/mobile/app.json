@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "Voice Agent Mobile",
+    "slug": "voice-agent-mobile",
+    "scheme": "voiceagent",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.voiceagent.mobile",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "The app uses the microphone for live voice calls.",
+        "NSSpeechRecognitionUsageDescription": "The app uses speech recognition to show a transcript.",
+        "NSLocalNetworkUsageDescription": "The app connects to the local signaling and AI services.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
+    },
+    "android": {
+      "package": "com.voiceagent.mobile",
+      "permissions": [
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS",
+        "INTERNET"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-secure-store"
+    ],
+    "extra": {
+      "signalingUrl": "ws://10.0.2.2:8080",
+      "aiUrl": "http://10.0.2.2:8000",
+      "stunUrl": "stun:stun.l.google.com:19302"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

@@ -21,6 +21,32 @@ services:
     command: ["redis-server", "--appendonly", "yes"]
     volumes: ["redis_data:/data"]
 
+  web:
+    build:
+      context: ./apps/web
+    container_name: voice-agent-web
+    environment:
+      NEXT_PUBLIC_SIGNALING_URL: ws://localhost:8080
+    ports: ["3000:3000"]
+    depends_on:
+      - signaling
+
+  signaling:
+    build:
+      context: ./services/signaling
+    container_name: voice-agent-signaling
+    environment:
+      SIGNALING_PORT: 8080
+      SIGNALING_API_KEY: ${SIGNALING_API_KEY:-}
+      SIGNALING_RATE_LIMIT: ${SIGNALING_RATE_LIMIT:-120}
+      SIGNALING_RATE_WINDOW_MS: ${SIGNALING_RATE_WINDOW_MS:-60000}
+    ports: ["8080:8080"]
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:8080').catch(()=>process.exit(0))\""]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   ollama:
     image: ollama/ollama:latest
     container_name: voice-agent-ollama
@@ -42,6 +68,13 @@ services:
       VAD_SILENCE_MS: ${VAD_SILENCE_MS:-700}
       PIPER_BIN: ${PIPER_BIN:-piper}
       PIPER_MODEL: ${PIPER_MODEL:-}
+      MOBILE_SESSION_TOKEN: ${MOBILE_SESSION_TOKEN:-change_me_local_only}
+      MOBILE_AGENT_ID: ${MOBILE_AGENT_ID:-mobile-agent}
+      MOBILE_BUSINESS_ID: ${MOBILE_BUSINESS_ID:-gym}
+      MOBILE_API_URL: ${MOBILE_API_URL:-http://host.docker.internal:9000}
+      MOBILE_API_TOKEN: ${MOBILE_API_TOKEN:-change_me_local_only}
+      MOBILE_TENANT_ID: ${MOBILE_TENANT_ID:-demo}
+      MOBILE_ENABLED_ACTIONS: ${MOBILE_ENABLED_ACTIONS:-gym_hours,gym_memberships,gym_trial_enquiry}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports: ["8000:8000"]

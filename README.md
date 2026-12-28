@@ -5,6 +5,7 @@ A self-hosted, reusable AI voice-agent foundation.
 ## MVP scope
 
 - **Web client:** Next.js browser microphone and WebRTC caller-to-caller proof of concept.
+- **Mobile client:** Expo/React Native Android/iOS call client with session entry, WebRTC, transcript and business workflow.
 - **Signaling:** Node.js, TypeScript and WebSocket room signaling (offer/answer/ICE relay).
 - **AI service:** Python FastAPI health endpoint and Ollama chat adapter.
 - **Infrastructure:** PostgreSQL, Redis, Ollama and coturn via Docker Compose.
@@ -68,6 +69,23 @@ npm run dev
 ```
 
 Open `http://localhost:3000` in two browser windows/devices and join the same room. Use headphones. The demo uses a public STUN server; configure authenticated coturn credentials before production use.
+
+## Run mobile client
+
+```bash
+cd apps/mobile
+npm install
+npx expo prebuild
+npx expo run:android
+```
+
+For iOS, run `npx expo run:ios` on macOS. Expo Go does not include `react-native-webrtc`; use a development build.
+
+See [apps/mobile/README.md](apps/mobile/README.md) and [docs/sprint-4-mobile-guide.md](docs/sprint-4-mobile-guide.md).
+
+## Production/release operations
+
+See [docs/sprint-5-release-guide.md](docs/sprint-5-release-guide.md) for environment deployment, migration, backup/restore, authorization, rate limiting, metrics, performance and release-candidate checks.
 
 For a visual, step-by-step project stack and run guide, open [the project guide](docs/project-guide.html).
 

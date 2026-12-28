@@ -1,0 +1,51 @@
+{
+  "targets": [
+    {
+      "target": "Android Emulator",
+      "required": true,
+      "checks": [
+        "core-call",
+        "ai-transcript",
+        "business-action",
+        "permission",
+        "network-change"
+      ]
+    },
+    {
+      "target": "Android Physical Device",
+      "required": true,
+      "checks": [
+        "core-call",
+        "ai-transcript",
+        "business-action",
+        "permission",
+        "network-change",
+        "background-foreground"
+      ]
+    },
+    {
+      "target": "iOS Simulator",
+      "required": true,
+      "checks": [
+        "core-call",
+        "ai-transcript",
+        "business-action",
+        "permission",
+        "network-change"
+      ]
+    },
+    {
+      "target": "iOS Physical Device",
+      "required": true,
+      "checks": [
+        "core-call",
+        "ai-transcript",
+        "business-action",
+        "permission",
+        "network-change",
+        "background-foreground"
+      ]
+    }
+  ],
+  "results": []
+}

@@ -61,6 +61,8 @@
     <button class="tab active" data-tab="sprint1" role="tab" aria-selected="true">Sprint 1 · Browser Call</button>
     <button class="tab" data-tab="sprint2" role="tab" aria-selected="false">Sprint 2 · AI Voice</button>
     <button class="tab" data-tab="sprint3" role="tab" aria-selected="false">Sprint 3 · Business Actions</button>
+    <button class="tab" data-tab="sprint4" role="tab" aria-selected="false">Sprint 4 · Mobile App</button>
+    <button class="tab" data-tab="sprint5" role="tab" aria-selected="false">Sprint 5 · Release Readiness</button>
   </div>
 
   <section id="sprint1" class="panel active" role="tabpanel">
@@ -95,6 +97,35 @@
       <li>Open <code>http://localhost:3000</code> in two browser windows.</li>
       <li>Enter the same room ID and allow microphone access.</li>
       <li>Watch: Microphone → Signaling → Room → Waiting → Connecting → Connected.</li>
+    </ol></div>
+  </section>
+
+  <section id="sprint5" class="panel" role="tabpanel">
+    <h2>Sprint 5 — Release readiness and operations</h2>
+    <div class="summary">
+      <div class="metric"><strong>8</strong>stories completed</div>
+      <div class="metric"><strong>3</strong>deployable services</div>
+      <div class="metric"><strong>1</strong>release-check script</div>
+      <div class="metric"><strong>1</strong>backup/restore path</div>
+    </div>
+    <p>Sprint 5 turns the platform into a repeatable release candidate. It adds deployment automation, database migration and recovery, authorization, rate/concurrency limits, metrics, performance evidence and operations documentation.</p>
+
+    <div class="story"><div class="story-id">VA-S5-01</div><div><h3>Environment and deployment automation</h3><p><b>What it is:</b> Repeatable dev/staging/production deployment.</p><p><b>How implemented:</b> Environment files, Docker Compose services, web/signaling/AI Dockerfiles and <code>infra/deploy.ps1</code> build/start scripts.</p><div class="tech"><span>Docker Compose</span><span>PowerShell</span><span>Environment files</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S5-02</div><div><h3>Database migrations and recovery</h3><p><b>What it is:</b> Controlled PostgreSQL schema and backup/restore.</p><p><b>How implemented:</b> Versioned <code>001_initial.sql</code>, backup script, restore script, Redis persistence policy and deployment runbook.</p><div class="tech"><span>PostgreSQL</span><span>pg_dump</span><span>SQL migrations</span><span>Redis AOF</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S5-03</div><div><h3>Authentication, authorization and tenant isolation</h3><p><b>What it is:</b> Protected API and business actions.</p><p><b>How implemented:</b> Optional bearer API key, secure session-token comparison, enabled-action restrictions, tenant-scoped configuration and authorization tests.</p><div class="tech"><span>Bearer auth</span><span>compare_digest</span><span>Tenant context</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S5-04</div><div><h3>Rate limits and safe failure</h3><p><b>What it is:</b> Bounded request and concurrency use.</p><p><b>How implemented:</b> Configurable HTTP rate windows, semaphore concurrency limits, signaling message rate limits, timeouts and safe pipeline error responses.</p><div class="tech"><span>429 errors</span><span>Semaphore</span><span>Timeouts</span><span>Backpressure</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S5-05</div><div><h3>Observability and metrics</h3><p><b>What it is:</b> Correlated health, latency and error evidence.</p><p><b>How implemented:</b> Correlation headers, structured metrics endpoint, health/readiness status, redacted audit events and operational runbook.</p><div class="tech"><span>Correlation ID</span><span>/health</span><span>/metrics</span><span>Audit log</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S5-06</div><div><h3>Performance and latency optimization</h3><p><b>What it is:</b> Measured baseline and bottleneck evidence.</p><p><b>How implemented:</b> VAD benchmark test, session metrics, latency samples and a documented live concurrency/latency acceptance process.</p><div class="tech"><span>Benchmark test</span><span>Latency metrics</span><span>Concurrency</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S5-07</div><div><h3>Release packaging and operations runbook</h3><p><b>What it is:</b> A maintainer can deploy, recover and troubleshoot.</p><p><b>How implemented:</b> Deployment, rollback, backup/restore scripts, architecture/config documentation, known limitations and release guide.</p><div class="tech"><span>Runbook</span><span>Rollback</span><span>Restore</span><span>Known limitations</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S5-08</div><div><h3>Release candidate and acceptance</h3><p><b>What it is:</b> One repeatable release decision check.</p><p><b>How implemented:</b> <code>infra/release-check.ps1</code> validates Compose, signaling tests, AI tests, web build and mobile validation, with open-defect triage documented.</p><div class="tech"><span>Release script</span><span>Regression tests</span><span>Build checks</span><span>Triaged defects</span></div></div></div>
+
+    <h2>Run Sprint 5 release checks</h2>
+    <div class="run"><ol>
+      <li>Prepare <code>.env.dev</code>, <code>.env.staging</code>, or <code>.env.production</code>.</li>
+      <li>Run <code>.\infra\deploy.ps1 -Environment dev</code>.</li>
+      <li>Run <code>.\infra\release-check.ps1</code>.</li>
+      <li>Run backup and restore in a non-production database.</li>
+      <li>Record performance, security, device and open-defect evidence.</li>
     </ol></div>
   </section>
 
@@ -178,6 +209,42 @@
     </ol></div>
   </section>
 
+  <section id="sprint4" class="panel" role="tabpanel">
+    <h2>Sprint 4 — React Native mobile app</h2>
+    <div class="summary">
+      <div class="metric"><strong>8</strong>stories implemented</div>
+      <div class="metric"><strong>2</strong>mobile targets</div>
+      <div class="metric"><strong>1</strong>shared signaling server</div>
+      <div class="metric"><strong>1</strong>secure session entry</div>
+    </div>
+    <p>Sprint 4 adds a dedicated Expo/React Native app. It uses the same signaling, AI, and business services as the web client while adding mobile permissions, secure session entry, native WebRTC, device lifecycle, transcript view, and business workflow controls.</p>
+
+    <div class="flow">
+      <div class="node"><span><b>Mobile session</b><br>Secure token</span></div><div class="arrow">→</div>
+      <div class="node"><span><b>Signaling</b><br>Room + WebRTC</span></div><div class="arrow">→</div>
+      <div class="node"><span><b>AI / Business</b><br>Response + action</span></div>
+    </div>
+
+    <div class="story"><div class="story-id">VA-S4-01</div><div><h3>Mobile foundation and project setup</h3><p><b>What it is:</b> A dedicated React Native/Expo app with native build configuration.</p><p><b>How implemented:</b> Expo Router, TypeScript, Android/iOS package IDs, microphone/speech permissions, environment configuration, development build scripts and setup guide.</p><div class="tech"><span>Expo SDK 58</span><span>React Native</span><span>Expo Router</span><span>TypeScript</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S4-02</div><div><h3>Mobile authentication/session entry</h3><p><b>What it is:</b> A phone enters an authorized voice session.</p><p><b>How implemented:</b> The app submits a session token and room ID to <code>POST /v1/session/entry</code>, receives agent/business context, and stores the token in Expo SecureStore.</p><div class="tech"><span>SecureStore</span><span>Session token</span><span>Agent mapping</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S4-03</div><div><h3>Mobile signaling and room lifecycle</h3><p><b>What it is:</b> The phone joins and leaves the same room as a web participant.</p><p><b>How implemented:</b> Mobile WebSocket handlers support connected, join, peer-joined, offer, answer, ICE, peer-left and leave. Reconnect is bounded and app/network lifecycle changes are observed.</p><div class="tech"><span>WebSocket</span><span>AppState</span><span>NetInfo</span><span>Reconnect</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S4-04</div><div><h3>Mobile WebRTC capture and playback</h3><p><b>What it is:</b> The phone captures microphone audio and receives remote audio.</p><p><b>How implemented:</b> <code>react-native-webrtc</code> creates the peer connection, requests microphone permission, adds local audio tracks and receives remote tracks. Native audio routing is configured by the development build.</p><div class="tech"><span>react-native-webrtc</span><span>MediaStream</span><span>RTCPeerConnection</span><span>ICE</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S4-05</div><div><h3>Mobile controls and audio states</h3><p><b>What it is:</b> The user can mute, end, and understand call state.</p><p><b>How implemented:</b> Mute toggles the local track, connection/network/remote-track states are visible, and leave closes socket, peer and media resources.</p><div class="tech"><span>Mute/unmute</span><span>Connection state</span><span>Cleanup</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S4-06</div><div><h3>Mobile AI conversation and transcript view</h3><p><b>What it is:</b> The phone shows local/remote transcript and AI response.</p><p><b>How implemented:</b> Expo speech recognition produces local text, the text is relayed to the paired browser and sent to <code>/v1/chat</code>, the response is displayed and spoken with Expo Speech.</p><div class="tech"><span>expo-speech-recognition</span><span>expo-speech</span><span>AI chat API</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S4-07</div><div><h3>Mobile business workflow interaction</h3><p><b>What it is:</b> The phone uses the same gym business actions as web.</p><p><b>How implemented:</b> The business panel invokes read actions and a trial enquiry. Required fields and explicit confirmation are enforced before the write action.</p><div class="tech"><span>Business API</span><span>Required fields</span><span>Confirmation gate</span></div></div></div>
+    <div class="story"><div class="story-id">VA-S4-08</div><div><h3>Mobile cross-platform validation and release build</h3><p><b>What it is:</b> Repeatable Android/iOS validation evidence.</p><p><b>How implemented:</b> A validation script runs TypeScript, Expo Doctor, Android export and iOS export. It writes a JSON report. A device matrix recorder captures OS, build type, result and limitation for manual acceptance.</p><div class="tech"><span>Expo export</span><span>Expo Doctor</span><span>Validation report</span><span>Device matrix</span></div></div></div>
+
+    <h2>Run Sprint 4</h2>
+    <div class="run"><ol>
+      <li>Start signaling and AI services.</li>
+      <li>Install mobile dependencies: <code>cd apps/mobile &amp;&amp; npm install</code>.</li>
+      <li>Create native development build: <code>npx expo prebuild</code>.</li>
+      <li>Run Android: <code>npx expo run:android</code> or iOS: <code>npx expo run:ios</code>.</li>
+      <li>Enter the session token and room ID.</li>
+      <li>Test call, transcript, AI response, business action, reconnect and cleanup.</li>
+    </ol></div>
+  </section>
+
   <h2>Completion status</h2>
   <table>
     <thead><tr><th>Sprint</th><th>Stories</th><th>Status</th><th>Evidence</th></tr></thead>
@@ -185,6 +252,8 @@
       <tr><td>Sprint 1</td><td>VA-S1-01 to VA-S1-08</td><td class="done">All Done</td><td>WebRTC call, room/signaling tests, failure handling and guide.</td></tr>
       <tr><td>Sprint 2</td><td>VA-S2-01 to VA-S2-08</td><td class="done">All Done</td><td>VAD, faster-whisper, Ollama, Piper, browser PCM and 10-turn harness.</td></tr>
       <tr><td>Sprint 3</td><td>VA-S3-01 to VA-S3-08</td><td class="done">All Done</td><td>Adapter framework, gym actions, confirmation, audit and extensibility tests.</td></tr>
+      <tr><td>Sprint 4</td><td>VA-S4-01 to VA-S4-08</td><td class="done">All Done</td><td>Mobile app, session entry, signaling, WebRTC, transcript, business workflow, repeatable Android/iOS validation and device matrix.</td></tr>
+      <tr><td>Sprint 5</td><td>VA-S5-01 to VA-S5-08</td><td class="done">All Done</td><td>Deployment automation, migrations, auth, rate limits, metrics, benchmark, runbook and release-check script.</td></tr>
     </tbody>
   </table>
 

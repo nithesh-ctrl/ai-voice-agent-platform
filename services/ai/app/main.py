@@ -1,9 +1,13 @@
 from __future__ import annotations
 import time
+import asyncio
+from collections import defaultdict, deque
+from secrets import compare_digest
 from uuid import uuid4
 
 import httpx
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from .config import Settings
@@ -13,12 +17,69 @@ from .audit import AuditLog
 
 app = FastAPI(title="Voice Agent AI Service", version="0.1.0")
 settings = Settings.from_env()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["Authorization", "Content-Type", "X-Correlation-ID"],
+)
 pipeline = VoicePipeline(settings)
 registry = AdapterRegistry()
 registry.register("gym", GymAdapter())
 config_store = AgentConfigStore()
 business = BusinessService(registry, config_store)
 audit_log = AuditLog()
+request_windows: dict[str, deque[float]] = defaultdict(deque)
+metrics: deque[dict[str, object]] = deque(maxlen=settings.metrics_retention)
+request_semaphore = asyncio.Semaphore(settings.max_concurrency)
+
+
+def authorize(request: Request) -> None:
+    if not settings.api_key:
+        return
+    supplied = request.headers.get("authorization", "")
+    if not compare_digest(supplied, f"Bearer {settings.api_key}"):
+        raise HTTPException(status_code=401, detail={"code": "UNAUTHORIZED", "message": "Authorization is required."})
+
+
+@app.middleware("http")
+async def operational_middleware(request: Request, call_next):
+    started = time.perf_counter()
+    correlation_id = request.headers.get("x-correlation-id") or uuid4().hex
+    key = request.client.host if request.client else "unknown"
+    now = time.perf_counter()
+    window = request_windows[key]
+    while window and now - window[0] > settings.request_rate_window:
+        window.popleft()
+    if len(window) >= settings.request_rate_limit:
+        raise HTTPException(status_code=429, detail={"code": "RATE_LIMITED", "message": "Too many requests."})
+    window.append(now)
+    try:
+        async with request_semaphore:
+            response = await call_next(request)
+    except Exception:
+        raise
+    latency_ms = (time.perf_counter() - started) * 1000
+    metrics.append({
+        "correlationId": correlation_id,
+        "method": request.method,
+        "path": request.url.path,
+        "status": response.status_code,
+        "latencyMs": round(latency_ms, 2),
+    })
+    response.headers["X-Correlation-ID"] = correlation_id
+    return response
+
+if settings.mobile_agent_id:
+    config_store.add(AgentConfig(
+        settings.mobile_agent_id,
+        settings.mobile_business_id,
+        "Mobile voice agent",
+        settings.mobile_enabled_actions,
+        settings.mobile_api_url,
+        settings.mobile_api_token,
+        settings.mobile_tenant_id,
+    ))
 
 class ChatRequest(BaseModel):
     text: str = Field(min_length=1, max_length=8000)
@@ -42,6 +103,10 @@ class ActionRequest(BaseModel):
     action: str
     entities: dict[str, object] = Field(default_factory=dict)
     confirmed: bool = False
+
+class SessionEntryRequest(BaseModel):
+    token: str = Field(min_length=1)
+    room_id: str = Field(min_length=1, max_length=100)
 
 @app.get("/health")
 async def health():
@@ -70,10 +135,13 @@ async def health():
         "whisper": whisper_status,
         "piper": piper_status,
         "activeSessions": len(pipeline.sessions),
+        "concurrencyLimit": settings.max_concurrency,
+        "rateLimit": settings.request_rate_limit,
     }
 
 @app.post("/v1/chat", response_model=ChatResponse)
-async def chat(request: ChatRequest):
+async def chat(request: ChatRequest, http_request: Request):
+    authorize(http_request)
     payload = {
         "model": settings.ollama_model,
         "stream": False,
@@ -121,8 +189,21 @@ async def close_session(session_id: str):
 async def session_metrics(session_id: str):
     return pipeline.get_metrics(session_id)
 
+@app.post("/v1/session/entry")
+async def session_entry(request: SessionEntryRequest):
+    if not settings.mobile_session_token or not compare_digest(request.token, settings.mobile_session_token):
+        raise HTTPException(status_code=401, detail={"code": "INVALID_SESSION", "message": "Session credentials were rejected."})
+    config = config_store.get(settings.mobile_agent_id)
+    return {
+        "ok": True,
+        "agentId": config.agent_id,
+        "businessId": config.business_id,
+        "roomId": request.room_id.strip(),
+    }
+
 @app.post("/v1/business/config")
-async def configure_agent(request: AgentConfigRequest):
+async def configure_agent(request: AgentConfigRequest, http_request: Request):
+    authorize(http_request)
     try:
         config_store.add(AgentConfig(
             request.agent_id,
@@ -138,7 +219,8 @@ async def configure_agent(request: AgentConfigRequest):
         raise HTTPException(status_code=400, detail={"code": exc.code, "message": exc.message}) from exc
 
 @app.post("/v1/business/action")
-async def execute_business_action(request: ActionRequest):
+async def execute_business_action(request: ActionRequest, http_request: Request):
+    authorize(http_request)
     started = time.perf_counter()
     correlation_id = uuid4().hex
     try:
@@ -154,3 +236,7 @@ async def execute_business_action(request: ActionRequest):
 @app.get("/v1/business/audit/{session_id}")
 async def business_audit(session_id: str):
     return {"sessionId": session_id, "events": audit_log.for_session(session_id)}
+
+@app.get("/metrics")
+async def service_metrics():
+    return {"count": len(metrics), "requests": list(metrics)}

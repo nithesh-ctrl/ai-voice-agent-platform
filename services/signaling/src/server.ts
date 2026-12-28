@@ -2,14 +2,19 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { randomUUID } from 'node:crypto';
 
 const port = Number(process.env.SIGNALING_PORT ?? 8080);
+const apiKey = process.env.SIGNALING_API_KEY ?? '';
+const rateLimit = Number(process.env.SIGNALING_RATE_LIMIT ?? 120);
+const rateWindowMs = Number(process.env.SIGNALING_RATE_WINDOW_MS ?? 60_000);
 const wss = new WebSocketServer({ port });
 const rooms = new Map<string, Set<WebSocket>>();
 const clientIds = new WeakMap<WebSocket, string>();
 const clientRooms = new WeakMap<WebSocket, string>();
+const rateWindows = new WeakMap<WebSocket, number[]>();
 
 type SignalMessage = {
   type: 'join' | 'offer' | 'answer' | 'ice-candidate' | 'transcript' | 'leave' | 'ping';
   roomId?: string;
+  token?: string;
   payload?: unknown;
   targetId?: string;
 };
@@ -29,6 +34,7 @@ function leave(socket: WebSocket): void {
 }
 
 wss.on('connection', (socket) => {
+  rateWindows.set(socket, []);
   const clientId = randomUUID();
   clientIds.set(socket, clientId);
   send(socket, { type: 'connected', clientId });
@@ -37,6 +43,21 @@ wss.on('connection', (socket) => {
     let message: SignalMessage;
     try { message = JSON.parse(raw.toString()) as SignalMessage; }
     catch { send(socket, { type: 'error', code: 'INVALID_JSON' }); return; }
+
+    const now = Date.now();
+    const window = rateWindows.get(socket) ?? [];
+    while (window.length && window[0] !== undefined && now - window[0] > rateWindowMs) window.shift();
+    window.push(now);
+    rateWindows.set(socket, window);
+    if (window.length > rateLimit) {
+      send(socket, { type: 'error', code: 'RATE_LIMITED' });
+      return;
+    }
+
+    if (apiKey && message.token !== apiKey) {
+      send(socket, { type: 'error', code: 'UNAUTHORIZED' });
+      return;
+    }
 
     if (message.type === 'ping') { send(socket, { type: 'pong' }); return; }
     if (message.type === 'leave') { leave(socket); send(socket, { type: 'left' }); return; }

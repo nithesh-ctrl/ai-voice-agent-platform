@@ -15,6 +15,19 @@ class Settings:
     piper_bin: str
     piper_model: str
     sample_rate: int
+    mobile_session_token: str
+    mobile_agent_id: str
+    mobile_business_id: str
+    mobile_api_url: str
+    mobile_api_token: str
+    mobile_tenant_id: str
+    mobile_enabled_actions: tuple[str, ...]
+    api_key: str
+    cors_origins: tuple[str, ...]
+    request_rate_limit: int
+    request_rate_window: int
+    max_concurrency: int
+    metrics_retention: int
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -30,4 +43,28 @@ class Settings:
             piper_bin=os.getenv("PIPER_BIN", "piper"),
             piper_model=os.getenv("PIPER_MODEL", ""),
             sample_rate=int(os.getenv("AUDIO_SAMPLE_RATE", "16000")),
+            mobile_session_token=os.getenv("MOBILE_SESSION_TOKEN", "change_me_local_only"),
+            mobile_agent_id=os.getenv("MOBILE_AGENT_ID", "mobile-agent"),
+            mobile_business_id=os.getenv("MOBILE_BUSINESS_ID", "gym"),
+            mobile_api_url=os.getenv("MOBILE_API_URL", "http://localhost:9000"),
+            mobile_api_token=os.getenv("MOBILE_API_TOKEN", "change_me_local_only"),
+            mobile_tenant_id=os.getenv("MOBILE_TENANT_ID", "demo"),
+            mobile_enabled_actions=tuple(
+                action.strip()
+                for action in os.getenv(
+                    "MOBILE_ENABLED_ACTIONS",
+                    "gym_hours,gym_memberships,gym_trial_enquiry",
+                ).split(",")
+                if action.strip()
+            ),
+            api_key=os.getenv("AI_API_KEY", ""),
+            cors_origins=tuple(
+                origin.strip()
+                for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
+                if origin.strip()
+            ),
+            request_rate_limit=int(os.getenv("REQUEST_RATE_LIMIT", "60")),
+            request_rate_window=int(os.getenv("REQUEST_RATE_WINDOW", "60")),
+            max_concurrency=int(os.getenv("MAX_CONCURRENT_REQUESTS", "20")),
+            metrics_retention=int(os.getenv("METRICS_RETENTION", "1000")),
         )
