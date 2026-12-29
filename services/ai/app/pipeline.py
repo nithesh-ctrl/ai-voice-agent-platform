@@ -10,6 +10,7 @@ import httpx
 import numpy as np
 
 from .config import Settings
+from .performance import StageTimer
 
 
 @dataclass
@@ -151,16 +152,20 @@ class VoicePipeline:
                 return wav.read()
 
     async def process(self, session_id: str, pcm: bytes) -> dict[str, Any] | None:
+        timer = StageTimer.start()
         ended = self.append_pcm(session_id, pcm)
         if not ended:
             return None
         speech = self.take_speech(session_id)
         started = time.perf_counter()
         transcript = await self.transcribe(speech)
+        timer.mark("stt")
         if not transcript:
             return {"type": "no-speech", "sessionId": session_id}
         response = await self.generate(session_id, transcript)
+        timer.mark("llm")
         audio = await self.synthesize(response)
+        timer.mark("tts")
         latency_ms = round((time.perf_counter() - started) * 1000, 1)
         session = self.get_session(session_id)
         session.turn_count += 1
@@ -174,4 +179,5 @@ class VoicePipeline:
             "audioFormat": "audio/wav",
             "latencyMs": latency_ms,
             "turnCount": session.turn_count,
+            "timing": timer.result(),
         }

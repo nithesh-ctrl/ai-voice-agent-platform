@@ -58,6 +58,17 @@ class BusinessTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_pilot_onboarding_feedback_and_dashboard(self) -> None:
+        from app.pilot import PilotOperations
+        pilot = PilotOperations()
+        onboarded = pilot.onboard("tenant-a", "Pilot A", "agent-a", "gym", ("gym_hours",))
+        self.assertTrue(onboarded["ok"])
+        pilot.add_feedback("tenant-a", 5, "Good conversation")
+        dashboard = pilot.dashboard()
+        self.assertEqual(dashboard["pilotTenants"], 1)
+        self.assertEqual(dashboard["feedbackCount"], 1)
+        self.assertEqual(dashboard["averageRating"], 5)
+
 
 if __name__ == "__main__":
     unittest.main()

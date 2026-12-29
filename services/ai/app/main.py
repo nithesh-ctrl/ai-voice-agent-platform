@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -14,6 +15,10 @@ from .config import Settings
 from .pipeline import VoicePipeline
 from .business import AgentConfig, AgentConfigStore, AdapterRegistry, BusinessError, BusinessService, GymAdapter
 from .audit import AuditLog
+from .performance import Benchmark
+from .voice_control import VoiceControl
+from .pilot import PilotOperations
+from .streaming import ollama_stream, chunk_text
 
 app = FastAPI(title="Voice Agent AI Service", version="0.1.0")
 settings = Settings.from_env()
@@ -29,6 +34,9 @@ registry.register("gym", GymAdapter())
 config_store = AgentConfigStore()
 business = BusinessService(registry, config_store)
 audit_log = AuditLog()
+benchmark = Benchmark()
+voice_control = VoiceControl()
+pilot_operations = PilotOperations()
 request_windows: dict[str, deque[float]] = defaultdict(deque)
 metrics: deque[dict[str, object]] = deque(maxlen=settings.metrics_retention)
 request_semaphore = asyncio.Semaphore(settings.max_concurrency)
@@ -240,3 +248,42 @@ async def business_audit(session_id: str):
 @app.get("/metrics")
 async def service_metrics():
     return {"count": len(metrics), "requests": list(metrics)}
+
+@app.get("/v1/chat/stream")
+async def chat_stream(prompt: str):
+    async def generator():
+        async for token in ollama_stream(settings.ollama_url, settings.ollama_model, prompt, settings.ollama_timeout):
+            yield f"data: {token}\n\n"
+    return StreamingResponse(generator(), media_type="text/event-stream")
+
+@app.post("/v1/tts/chunks")
+async def tts_chunks(text: str):
+    chunks = await chunk_text(text, settings.tts_chunk_chars)
+    return {"chunks": chunks, "count": len(chunks), "chunkChars": settings.tts_chunk_chars}
+
+@app.post("/v1/voice/barge-in")
+async def barge_in(session_id: str):
+    return voice_control.get(session_id).barge_in()
+
+@app.post("/v1/voice/retry")
+async def voice_retry(session_id: str):
+    session = voice_control.get(session_id)
+    if not session.retry():
+        raise HTTPException(status_code=429, detail={"code": "RETRY_EXHAUSTED", "message": "Safe retry limit reached."})
+    return {"ok": True, "retryCount": session.retry_count}
+
+@app.post("/v1/pilot/onboard")
+async def pilot_onboard(tenant_id: str, name: str, agent_id: str, business_id: str, actions: str):
+    return pilot_operations.onboard(tenant_id, name, agent_id, business_id, tuple(action.strip() for action in actions.split(",") if action.strip()))
+
+@app.post("/v1/pilot/feedback")
+async def pilot_feedback(tenant_id: str, rating: int, notes: str, conversation_id: str = ""):
+    return pilot_operations.add_feedback(tenant_id, rating, notes, conversation_id)
+
+@app.get("/v1/pilot/dashboard")
+async def pilot_dashboard():
+    return pilot_operations.dashboard()
+
+@app.post("/v1/pilot/incident")
+async def pilot_incident(severity: str, summary: str):
+    return pilot_operations.incident(severity, summary)

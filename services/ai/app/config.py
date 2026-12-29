@@ -28,6 +28,9 @@ class Settings:
     request_rate_window: int
     max_concurrency: int
     metrics_retention: int
+    stt_chunk_seconds: float
+    llm_stream: bool
+    tts_chunk_chars: int
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -67,4 +70,7 @@ class Settings:
             request_rate_window=int(os.getenv("REQUEST_RATE_WINDOW", "60")),
             max_concurrency=int(os.getenv("MAX_CONCURRENT_REQUESTS", "20")),
             metrics_retention=int(os.getenv("METRICS_RETENTION", "1000")),
+            stt_chunk_seconds=float(os.getenv("STT_CHUNK_SECONDS", "1.5")),
+            llm_stream=os.getenv("LLM_STREAM", "true").lower() == "true",
+            tts_chunk_chars=int(os.getenv("TTS_CHUNK_CHARS", "180")),
         )

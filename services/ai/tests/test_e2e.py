@@ -46,6 +46,17 @@ class PipelineHarnessTests(unittest.TestCase):
         pipeline.close_session("restart-session")
         self.assertNotIn("restart-session", pipeline.sessions)
 
+    def test_barge_in_and_retry_control(self) -> None:
+        from app.voice_control import VoiceControl
+        control = VoiceControl()
+        session = control.get("barge-session")
+        self.assertTrue(session.barge_in()["cancelTts"])
+        self.assertFalse(session.active_tts)
+        self.assertTrue(session.retry())
+        self.assertTrue(session.retry())
+        session.reset_retry()
+        self.assertEqual(session.retry_count, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

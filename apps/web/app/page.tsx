@@ -62,6 +62,7 @@ type SpeechRecognitionLike = {
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 const SIGNALING_URL = process.env.NEXT_PUBLIC_SIGNALING_URL ?? 'ws://localhost:8080';
 const AI_WS_URL = process.env.NEXT_PUBLIC_AI_WS_URL ?? 'ws://localhost:8000/v1/audio/ws';
+const AI_HTTP_URL = process.env.NEXT_PUBLIC_AI_URL ?? 'http://localhost:8000';
 const STUN_URL = process.env.NEXT_PUBLIC_STUN_URL ?? 'stun:stun.l.google.com:19302';
 const TURN_URL = process.env.NEXT_PUBLIC_TURN_URL;
 const TURN_USERNAME = process.env.NEXT_PUBLIC_TURN_USERNAME;
@@ -133,6 +134,8 @@ export default function Home() {
   const aiCaptureProcessor = useRef<ScriptProcessorNode | null>(null);
   const aiCaptureSource = useRef<MediaStreamAudioSourceNode | null>(null);
   const aiAudioUrl = useRef('');
+  const aiSessionId = useRef(crypto.randomUUID());
+  const bargeInSent = useRef(false);
   const testToneAudio = useRef<HTMLAudioElement | null>(null);
   const statsTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const localMeterCleanup = useRef<(() => void) | null>(null);
@@ -145,7 +148,7 @@ export default function Home() {
   }
 
   function startAiCapture(stream: MediaStream) {
-    const sessionId = crypto.randomUUID();
+    const sessionId = aiSessionId.current;
     const socket = new WebSocket(`${AI_WS_URL}/${sessionId}`);
     aiSocket.current = socket;
     setAiStatus('Connecting to AI service…');
@@ -610,6 +613,16 @@ export default function Home() {
     navigator.mediaDevices?.addEventListener('devicechange', refreshDevices);
     return () => navigator.mediaDevices?.removeEventListener('devicechange', refreshDevices);
   }, []);
+
+  useEffect(() => {
+    if (localLevel > 10 && aiAudio.current && !aiAudio.current.paused && !bargeInSent.current) {
+      bargeInSent.current = true;
+      aiAudio.current.pause();
+      aiAudio.current.src = '';
+      fetch(`${AI_HTTP_URL}/v1/voice/barge-in?session_id=${aiSessionId.current}`, { method: 'POST' }).catch(() => undefined);
+      setTimeout(() => { bargeInSent.current = false; }, 800);
+    }
+  }, [localLevel]);
 
   async function testSpeaker() {
     const audio = testToneAudio.current;
